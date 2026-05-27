@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 2s # Very short interval for fast feedback during local testing
+
+scrape_configs:
+  - job_name: 'astraops_fastapi'
+    static_configs:
+      - targets: ['api:8000']
