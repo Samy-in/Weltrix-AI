@@ -1,6 +1,5 @@
 requests
 websockets
-asyncio-compat
 numpy
 pandas
 scikit-learn

@@ -1,86 +1,375 @@
-# AstraOps AI
+<div align="center">
 
-**AI-driven DevOps intelligence layer for self-healing infrastructure.**
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:1a1b4b,100:4c1d95&height=220&section=header&text=Weltrix%20AI&fontSize=80&fontColor=ffffff&animation=fadeIn&fontAlignY=35&desc=Self-Healing%20Infrastructure%20Intelligence&descSize=20&descAlignY=55&descColor=a78bfa" width="100%"/>
 
-Real-time anomaly detection, predictive scaling, and automated remediation — powered by ML models running on live Prometheus metrics.
+<br/>
 
-## Architecture
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=1000&color=A78BFA&center=true&vCenter=true&multiline=true&repeat=true&width=700&height=80&lines=Real-time+Anomaly+Detection+%F0%9F%94%8D;Predictive+Auto-Scaling+%F0%9F%93%88;Automated+Remediation+%E2%9A%A1;ML-Powered+DevOps+Intelligence+%F0%9F%A7%A0" alt="Typing SVG" />
 
+<br/>
+
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
+
+<br/>
+
+<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%">
+
+</div>
+
+<br/>
+
+## <img src="https://media.giphy.com/media/iY8CRBdQXODJSCERIr/giphy.gif" width="30"> What is Weltrix AI?
+
+Weltrix AI is an **intelligent operations platform** that monitors infrastructure health in real-time, detects anomalies before they become outages, predicts future resource demands, and automatically scales services — all without human intervention.
+
+> <img src="https://media.giphy.com/media/VgCDAzcKvsR6OM0uWg/giphy.gif" width="18"> Think of it as an **AI SRE (Site Reliability Engineer)** watching your systems 24/7.
+
+<br/>
+
+## <img src="https://media.giphy.com/media/j2pOGeGYKe2xCCKwfi/giphy.gif" width="30"> Key Features
+
+<table>
+<tr>
+<td width="50%">
+
+### 🧠 ML-Powered Detection
+- **3-Model Ensemble**: Adaptive Z-Score + Isolation Forest + Spike Detection
+- **Composite Risk Scoring**: 0–100 weighted score across all models
+- **Self-Training**: Models improve as they see more data
+- **Per-Metric Sensitivity**: Custom thresholds for CPU, memory, latency
+
+</td>
+<td width="50%">
+
+### 📈 Predictive Intelligence
+- **5-Step Forecasting**: Holt's exponential smoothing with confidence bands
+- **Trend Classification**: STABLE → RISING → SPIKE_EXPECTED
+- **Early Warning**: Detects degradation before thresholds are breached
+- **Adaptive Intervals**: Adjusts to data velocity
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### ⚡ Automated Remediation
+- **Smart Scaling**: Auto scale-up on HIGH/CRITICAL, scale-down on LOW
+- **Cooldown Logic**: Prevents thrashing with configurable quiet periods
+- **Health Checks**: Triggered on MEDIUM risk for proactive validation
+- **Decision Audit Trail**: Every action logged with reasoning
+
+</td>
+<td width="50%">
+
+### 🖥️ Real-Time Dashboard
+- **Live Metrics Streaming**: WebSocket-powered charts updating every 2s
+- **Risk Gauge**: Visual semicircle indicator (0–100)
+- **Alert Feed**: Color-coded alerts with timestamps
+- **Automation Log**: Live scaling decisions and actions
+
+</td>
+</tr>
+</table>
+
+<br/>
+
+## <img src="https://media.giphy.com/media/RbDKaczqWovIugyJmW/giphy.gif" width="30"> Architecture
+
+```mermaid
+graph TB
+    subgraph Frontend["🖥️ React Dashboard (port 5173)"]
+        Charts[Live Charts]
+        Gauge[Risk Gauge]
+        Alerts[Alert Feed]
+    end
+
+    subgraph Backend["⚙️ FastAPI Server (port 8000)"]
+        API[REST API]
+        WS[WebSocket Hub]
+        Prom[Prometheus Metrics]
+    end
+
+    subgraph ML["🧠 ML Pipeline"]
+        Scraper[Metrics Scraper]
+        Detector[Anomaly Detector]
+        Predictor[Forecaster]
+        Scaler[Auto-Scaler]
+    end
+
+    subgraph Infra["📊 Observability"]
+        PromServer[Prometheus]
+        Grafana[Grafana]
+    end
+
+    PromServer -->|query 5s| Scraper
+    Scraper --> Detector
+    Scraper --> Predictor
+    Detector --> Scaler
+    Scraper -->|WebSocket| WS
+    WS -->|alerts + actions| Frontend
+    WS -->|live metrics| Frontend
+    API -->|REST| Frontend
+    Backend -->|scrape 2s| PromServer
+    PromServer --> Grafana
 ```
-┌──────────────────┐     scrape 2s      ┌─────────────────┐
-│   FastAPI API    │◄────────────────────│   Prometheus    │
-│   (port 8000)   │                     │   (port 9090)   │
-└────────┬─────────┘                     └────────┬────────┘
-         │                                        │
-         │ WebSocket                     query 5s │
-         │ (alerts + actions)                     │
-         ▼                                        ▼
-┌──────────────────┐                     ┌─────────────────┐
-│  React Dashboard │                     │  ML Scraper     │
-│   (port 5173)    │                     │  + Predictor    │
-└──────────────────┘                     │  + AutoScaler   │
-                                         └─────────────────┘
-```
 
-## Features
+<br/>
 
-- **3-Model Anomaly Detection**: Adaptive Z-Score, Isolation Forest, Rate-of-Change Spike Detection
-- **Composite Risk Scoring**: 0-100 weighted score from all models (LOW → MEDIUM → HIGH → CRITICAL)
-- **Predictive Scaling**: Exponential smoothing forecasts 5 steps ahead with confidence bands
-- **Simulated Auto-Scaling**: Automated pod scaling decisions with cooldown logic
-- **Real-Time Dashboard**: Live charts, risk gauge, alerts feed, automation log
-- **Full Observability**: Prometheus metrics, Grafana dashboards, WebSocket streaming
+## <img src="https://media.giphy.com/media/WUlplcMpOCEmTGBtBW/giphy.gif" width="30"> Tech Stack
 
-## Tech Stack
+| Layer | Technologies |
+|:------|:------------|
+| **Backend API** | FastAPI · Uvicorn · Prometheus Client · WebSockets |
+| **ML Engine** | scikit-learn (Isolation Forest) · NumPy · Pandas |
+| **Prediction** | Holt's Double Exponential Smoothing (custom impl) |
+| **Metrics** | Prometheus · psutil (system metrics) |
+| **Frontend** | React 19 · Vite 7 · Recharts · Lucide Icons |
+| **Infrastructure** | Docker Compose · Grafana · Multi-service orchestration |
 
-| Layer | Technology |
-|-------|-----------|
-| Backend API | FastAPI, Python 3.10, Prometheus Client |
-| ML Engine | scikit-learn (Isolation Forest), NumPy, Pandas |
-| Metrics | Prometheus, psutil |
-| Frontend | React 19, Recharts, Lucide Icons, Vite |
-| Infra | Docker Compose, Grafana |
+<br/>
 
-## Quick Start
+## <img src="https://media.giphy.com/media/UVG0BN8TOMKkPOJS6e/giphy.gif" width="30"> Quick Start
+
+### Option 1: Docker (Full Stack)
 
 ```bash
-# 1. Start backend services (API + Prometheus + Grafana + ML Scraper)
+# Clone and launch everything
+git clone https://github.com/Samy-in/AstraOps-AI.git
+cd AstraOps-AI
+
+# Start all services (API + Scraper + Prometheus + Grafana)
 cd infra/docker
-docker-compose up --build
+docker-compose up --build -d
 
-# 2. Start frontend (in a separate terminal)
-cd frontend
-npm install
-npm run dev
-
-# 3. Open dashboard
-# → http://localhost:5173
-
-# 4. Trigger anomalies (in another terminal)
-curl http://localhost:8000/simulate-load
-curl http://localhost:8000/simulate-error
+# Start frontend
+cd ../../frontend
+npm install && npm run dev
 ```
 
-## API Endpoints
+### Option 2: Local Development (No Docker)
+
+```bash
+# Terminal 1 — Backend API
+cd backend/api
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+
+# Terminal 2 — Frontend
+cd frontend
+npm install && npm run dev
+```
+
+### 🌐 Access Points
+
+| Service | URL |
+|---------|-----|
+| **Dashboard** | http://localhost:5173 |
+| **API Docs** | http://localhost:8000/docs |
+| **API Health** | http://localhost:8000 |
+| **Prometheus** | http://localhost:9090 |
+| **Grafana** | http://localhost:3000 |
+
+<br/>
+
+## <img src="https://media.giphy.com/media/gutZ5Pm6Xl62eIf5RZ/giphy.gif" width="30"> API Reference
+
+<details>
+<summary><b>📡 REST Endpoints</b></summary>
 
 | Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Health check |
-| `/metrics` | GET | Prometheus metrics export |
-| `/simulate-load` | GET | Simulate CPU/latency spike |
-| `/simulate-error` | GET | Simulate error rate |
-| `/api/predictions` | GET | Get ML predictions |
-| `/api/model/status` | GET | ML model health info |
-| `/api/scaler/status` | GET | Auto-scaler state |
-| `/ws/internal/alerts` | WS | Alert + action stream |
-| `/ws/metrics/stream` | WS | Live metrics stream |
+|:---------|:------:|:------------|
+| `/` | `GET` | Health check + uptime |
+| `/metrics` | `GET` | Prometheus metrics export |
+| `/api/predictions` | `GET` | ML forecast with confidence bands |
+| `/api/model/status` | `GET` | Detector state + confidence + data points |
+| `/api/scaler/status` | `GET` | Auto-scaler replicas + cooldown info |
+| `/simulate-load` | `GET` | 🧪 Trigger CPU/latency spike |
+| `/simulate-error` | `GET` | 🧪 Trigger error rate anomaly |
 
-## ML Models
+</details>
 
-1. **Adaptive Z-Score** — Flags metrics exceeding `mean + 2σ` of rolling window (self-adjusting thresholds)
-2. **Isolation Forest** — Unsupervised ML detecting unusual patterns across CPU, memory, and latency
-3. **Spike Detection** — Rate-of-change analysis catching sudden jumps that sustained-average models miss
+<details>
+<summary><b>🔄 WebSocket Channels</b></summary>
 
-## License
+| Channel | Purpose | Data |
+|:--------|:--------|:-----|
+| `ws://localhost:8000/ws/internal/alerts` | Alerts & Actions | `{type, risk_level, risk_score, reasons, action}` |
+| `ws://localhost:8000/ws/metrics/stream` | Live Metrics | `{cpu, memory, latency, timestamp}` |
 
-MIT — Samyak Dandge, 2026
+**Example — Connect to alerts:**
+```javascript
+const ws = new WebSocket('ws://localhost:8000/ws/internal/alerts');
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  console.log(`[${data.risk_level}] Score: ${data.risk_score}`);
+};
+```
+
+</details>
+
+<details>
+<summary><b>🧪 Simulate Anomalies</b></summary>
+
+```bash
+# Spike CPU and latency to trigger HIGH/CRITICAL alerts
+curl http://localhost:8000/simulate-load
+
+# Simulate error rate — triggers anomaly detection
+curl http://localhost:8000/simulate-error
+
+# Check ML model state
+curl http://localhost:8000/api/model/status | python -m json.tool
+
+# Get predictions with confidence bands
+curl http://localhost:8000/api/predictions | python -m json.tool
+```
+
+</details>
+
+<br/>
+
+## <img src="https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif" width="30"> ML Models Deep Dive
+
+### Model 1: Adaptive Z-Score
+
+```
+Score = |value - μ| / σ     →  anomaly if score > 2.0
+```
+- Rolling window over recent history
+- **Per-metric minimum σ thresholds** prevent false positives on low-variance metrics
+- CPU/Memory: `min_std = 0.5` | Latency: `min_std = 0.01`
+
+### Model 2: Isolation Forest
+
+- Unsupervised ML trained on 3 features: `[cpu, memory, latency]`
+- `n_estimators=150`, `contamination=0.05`
+- Auto-retrains every 25 new data points
+- Outputs normalized anomaly score (0.0 = normal → 1.0 = anomalous)
+
+### Model 3: Spike Detection
+
+```
+rate_of_change = |current - previous| / previous
+anomaly if rate > 0.3 (30% sudden change)
+```
+- Catches **sudden jumps** that averaging-based models miss
+- Works even before Isolation Forest has enough training data
+
+### Composite Risk Score
+
+```
+risk_score = (zscore_weight × zscore_flag +
+              forest_weight × forest_score +
+              spike_weight  × spike_flag) × 100
+
+Levels:  0-30 → LOW  |  30-55 → MEDIUM  |  55-75 → HIGH  |  75-100 → CRITICAL
+```
+
+<br/>
+
+## <img src="https://media.giphy.com/media/SS8CV2LO0Wkqaim7E5/giphy.gif" width="30"> Project Structure
+
+```
+Weltrix-AI/
+├── backend/
+│   ├── api/
+│   │   ├── main.py              # FastAPI server + WebSocket hub
+│   │   ├── requirements.txt
+│   │   └── Dockerfile
+│   ├── ml_engine/
+│   │   ├── anomaly_detector.py  # 3-model ensemble detector
+│   │   └── predictor.py         # Exponential smoothing forecaster
+│   ├── automation/
+│   │   └── scaler.py            # Auto-scaling decision engine
+│   └── metrics_ingestion/
+│       └── scraper.py           # Prometheus poller + ML orchestrator
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx              # Main dashboard layout
+│   │   ├── components/
+│   │   │   ├── MetricsChart.jsx # Live area charts + predictions
+│   │   │   ├── RiskGauge.jsx    # SVG semicircle gauge
+│   │   │   ├── ModelStatus.jsx  # ML model health panel
+│   │   │   └── AutomationLog.jsx# Action feed
+│   │   └── index.css            # Dark-mode styling
+│   └── package.json
+├── infra/
+│   └── docker/
+│       ├── docker-compose.yml   # 4-service orchestration
+│       └── prometheus/
+│           └── prometheus.yml   # Scrape config
+├── start.bat                    # Windows launcher
+├── stop.bat                     # Graceful shutdown
+└── README.md
+```
+
+<br/>
+
+## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
+
+Run the backend test suite (33 tests covering all ML models, scaler, and API):
+
+```bash
+cd backend
+python test_fix.py
+```
+
+```
+=== AnomalyDetector ===     ✓ 11 tests
+=== MetricsPredictor ===    ✓ 6 tests
+=== AutoScaler ===          ✓ 6 tests
+=== Scraper ===             ✓ 2 tests
+=== API Routes ===          ✓ 8 tests
+────────────────────────────────────────
+RESULTS: 33 passed, 0 failed
+```
+
+<br/>
+
+## <img src="https://media.giphy.com/media/kH6CqYiquZawmU1HI6/giphy.gif" width="30"> Roadmap
+
+- [x] Multi-model anomaly detection ensemble
+- [x] Real-time WebSocket streaming
+- [x] Predictive forecasting with confidence bands
+- [x] Automated scaling decisions
+- [x] React dashboard with live visualization
+- [ ] Kubernetes integration (HPA triggers)
+- [ ] Slack/PagerDuty alert integrations
+- [ ] Historical anomaly replay & analysis
+- [ ] Multi-tenant support
+- [ ] Terraform IaC provisioning
+
+<br/>
+
+## <img src="https://media.giphy.com/media/Lqo3UBlXeHwZDoebKX/giphy.gif" width="30"> Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+<br/>
+
+<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%">
+
+## 📄 License
+
+MIT License © 2026 [Samyak Dandge](https://github.com/Samy-in)
+
+---
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:1a1b4b,100:4c1d95&height=120&section=footer" width="100%"/>
+
+**Built with 🧠 intelligence and ⚡ speed by [Samyak Dandge](https://github.com/Samy-in)**
+
+[Report Bug](https://github.com/Samy-in/AstraOps-AI/issues) · [Request Feature](https://github.com/Samy-in/AstraOps-AI/issues) · [Discussions](https://github.com/Samy-in/AstraOps-AI/discussions)
+
+</div>

@@ -36,6 +36,9 @@ class AnomalyDetector:
         window = self.history[-self.rolling_window_size:]
         reasons = []
 
+        # Minimum std thresholds per metric to avoid false positives on stable systems
+        min_std_thresholds = {"cpu": 0.5, "memory": 0.5, "latency": 0.01}
+
         for metric in ["cpu", "memory", "latency"]:
             values = [d[metric] for d in window]
             mean = np.mean(values)
@@ -45,7 +48,7 @@ class AnomalyDetector:
             # Avoid false positives when std is near zero (stable system)
             threshold = mean + 2 * max(std, 0.01)
 
-            if current > threshold and std > 0.5:
+            if current > threshold and std > min_std_thresholds[metric]:
                 reasons.append(f"{metric.upper()} z-score breach ({current:.2f} > {threshold:.2f})")
 
         return len(reasons) > 0, reasons
@@ -72,7 +75,7 @@ class AnomalyDetector:
         if len(self.history) - self.train_count >= 50:
             self.train_isolation_forest()
 
-        sample = np.array([[cpu, memory, latency]])
+        sample = pd.DataFrame([[cpu, memory, latency]], columns=["cpu", "memory", "latency"])
         prediction = self.model.predict(sample)[0]
         # decision_function: lower = more anomalous, normalize to 0-1
         raw_score = self.model.decision_function(sample)[0]

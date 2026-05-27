@@ -34,14 +34,15 @@ def fetch_metric(query):
         return 0.0
 
 
-def push_status_update(model_status, predictions, scaler_status, risk_score):
+def push_status_update(model_status, predictions, scaler_status, risk_score, metrics):
     """Push internal state to the API for REST endpoint serving."""
     try:
         requests.post(f"{API_URL}/api/internal/update-status", json={
             "model_status": model_status,
             "predictions": predictions,
             "scaler_status": scaler_status,
-            "risk_score": risk_score
+            "risk_score": risk_score,
+            "latest_metrics": metrics
         }, timeout=3)
     except Exception as e:
         print(f"Could not push status update: {e}")
@@ -79,7 +80,8 @@ async def analyze_and_alert():
                 model_status=detector.get_status(),
                 predictions=predictions,
                 scaler_status=scaler.get_status(),
-                risk_score=result.get("risk_score", 0)
+                risk_score=result.get("risk_score", 0),
+                metrics={"cpu": cpu, "memory": memory, "latency": latency}
             )
 
             # 6. Send WebSocket alert if anomaly detected

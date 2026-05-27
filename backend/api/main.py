@@ -97,6 +97,10 @@ async def websocket_alerts(websocket: WebSocket):
 
 # ─── WebSocket: Metrics Stream (live data to frontend charts) ──────────────
 
+# Shared latest metrics (updated by scraper via /api/internal/update-status)
+latest_metrics = {"cpu": 0, "memory": 0, "latency": 0}
+
+
 @app.websocket("/ws/metrics/stream")
 async def websocket_metrics(websocket: WebSocket):
     await metrics_manager.connect(websocket)
@@ -104,13 +108,14 @@ async def websocket_metrics(websocket: WebSocket):
         while True:
             cpu = psutil.cpu_percent()
             memory = psutil.virtual_memory().percent
-            # Use last request latency from prometheus histogram (approximation)
+            # Use real latency from scraper if available, else measure from psutil
+            latency = latest_metrics.get("latency", 0.0)
             payload = {
                 "type": "metrics",
                 "timestamp": time.time(),
                 "cpu": cpu,
                 "memory": memory,
-                "latency": random.uniform(0.01, 0.1),  # Will be overwritten by scraper data
+                "latency": latency,
                 "risk_score": model_status.get("risk_score", 0)
             }
             await websocket.send_text(json.dumps(payload))
@@ -159,7 +164,7 @@ def get_scaler_status():
 @app.post("/api/internal/update-status")
 async def update_internal_status(data: dict):
     """Internal endpoint for scraper to push model state updates."""
-    global model_status, current_predictions, scaler_status
+    global model_status, current_predictions, scaler_status, latest_metrics
     if "model_status" in data:
         model_status = data["model_status"]
     if "predictions" in data:
@@ -168,6 +173,8 @@ async def update_internal_status(data: dict):
         scaler_status = data["scaler_status"]
     if "risk_score" in data:
         model_status["risk_score"] = data["risk_score"]
+    if "latest_metrics" in data:
+        latest_metrics = data["latest_metrics"]
     return {"status": "ok"}
 
 

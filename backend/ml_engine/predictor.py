@@ -72,9 +72,9 @@ class MetricsPredictor:
         current_cpu = self.history[-1]["cpu"]
         current_latency = self.history[-1]["latency"]
 
-        # Classify trend
-        cpu_rising = avg_predicted_cpu > current_cpu * 1.15
-        latency_rising = avg_predicted_latency > current_latency * 1.3
+        # Classify trend (use additive check for small values to avoid div-by-zero)
+        cpu_rising = avg_predicted_cpu > current_cpu + max(current_cpu * 0.1, 3.0)
+        latency_rising = avg_predicted_latency > current_latency + max(current_latency * 0.2, 0.05)
 
         if cpu_rising and latency_rising:
             risk_forecast = "SPIKE_EXPECTED"
