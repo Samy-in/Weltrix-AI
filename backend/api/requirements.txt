@@ -4,5 +4,6 @@ prometheus-client
 psutil
 requests
 pandas
+numpy
 scikit-learn
 websockets

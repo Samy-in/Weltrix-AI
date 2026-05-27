@@ -8,6 +8,19 @@ services:
       - "8000:8000"
     restart: always
 
+  scraper:
+    build:
+      context: ../../backend
+      dockerfile: metrics_ingestion/Dockerfile
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090/api/v1/query
+      - WEBSOCKET_URL=ws://api:8000/ws/internal/alerts
+      - API_URL=http://api:8000
+    depends_on:
+      - api
+      - prometheus
+    restart: always
+
   prometheus:
     image: prom/prometheus:latest
     volumes:

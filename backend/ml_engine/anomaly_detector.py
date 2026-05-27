@@ -1,81 +1,202 @@
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
+import time
+
 
 class AnomalyDetector:
-    def __init__(self, rolling_window_size=5):
+    def __init__(self, rolling_window_size=10, max_history=200):
         self.rolling_window_size = rolling_window_size
+        self.max_history = max_history
         self.history = []
-        # The Isolation Forest model assumes a ~5% anomaly rate in normal training scenarios
-        self.model = IsolationForest(contamination=0.05, random_state=42)
+        self.model = IsolationForest(contamination=0.05, n_estimators=150, random_state=42)
         self.is_trained = False
+        self.train_count = 0
+        self.last_anomaly_time = None
+        self.anomaly_count = 0
+        self.total_evaluations = 0
 
     def add_data_point(self, cpu, memory, latency):
-        """Add a new metric reading to history."""
-        self.history.append({"cpu": cpu, "memory": memory, "latency": latency})
-        
-        # Keep history bounded for simple rolling mean calculations (e.g. 100 points)
-        if len(self.history) > 100:
+        self.history.append({
+            "cpu": cpu,
+            "memory": memory,
+            "latency": latency,
+            "timestamp": time.time()
+        })
+        if len(self.history) > self.max_history:
             self.history.pop(0)
 
-    def detect_rolling_mean_anomaly(self) -> bool:
-        """Simple statistical anomaly detection based on a rolling mean."""
+    # ─── Model 1: Adaptive Z-Score Detection ───────────────────────────────
+
+    def detect_zscore_anomaly(self):
+        """Flag metrics that exceed rolling_mean + 2*std (adaptive thresholds)."""
         if len(self.history) < self.rolling_window_size:
-            return False
+            return False, []
 
-        recent = self.history[-self.rolling_window_size:]
-        avg_cpu = sum(d["cpu"] for d in recent) / self.rolling_window_size
-        avg_latency = sum(d["latency"] for d in recent) / self.rolling_window_size
+        window = self.history[-self.rolling_window_size:]
+        reasons = []
 
-        # Simple static thresholds for Phase 2
-        if avg_cpu > 90.0 or avg_latency > 2.0:
-            return True
-            
-        return False
+        for metric in ["cpu", "memory", "latency"]:
+            values = [d[metric] for d in window]
+            mean = np.mean(values)
+            std = np.std(values)
+            current = values[-1]
+
+            # Avoid false positives when std is near zero (stable system)
+            threshold = mean + 2 * max(std, 0.01)
+
+            if current > threshold and std > 0.5:
+                reasons.append(f"{metric.upper()} z-score breach ({current:.2f} > {threshold:.2f})")
+
+        return len(reasons) > 0, reasons
+
+    # ─── Model 2: Multi-Feature Isolation Forest ───────────────────────────
 
     def train_isolation_forest(self):
-        """Train the model once enough data is gathered (e.g., > 20 points)."""
         if len(self.history) < 20:
             return False
 
-        df = pd.DataFrame(self.history)
-        # Train on CPU and Latency metrics
-        self.model.fit(df[["cpu", "latency"]])
+        df = pd.DataFrame(self.history)[["cpu", "memory", "latency"]]
+        self.model.fit(df)
         self.is_trained = True
+        self.train_count = len(self.history)
         return True
 
-    def detect_isolation_forest_anomaly(self, cpu, latency) -> bool:
-        """Predict if the CURRENT data point is an anomaly based on historical patterns."""
+    def detect_isolation_forest_anomaly(self, cpu, memory, latency):
+        """Returns (is_anomaly, anomaly_score 0.0-1.0)."""
         if not self.is_trained:
-            # Attempt to train if we haven't yet
-            trained = self.train_isolation_forest()
-            if not trained:
-                return False
+            if not self.train_isolation_forest():
+                return False, 0.0
 
-        # Predict returns 1 for normal, -1 for anomaly
-        prediction = self.model.predict([[cpu, latency]])
-        return prediction[0] == -1
+        # Retrain periodically (every 50 new points)
+        if len(self.history) - self.train_count >= 50:
+            self.train_isolation_forest()
+
+        sample = np.array([[cpu, memory, latency]])
+        prediction = self.model.predict(sample)[0]
+        # decision_function: lower = more anomalous, normalize to 0-1
+        raw_score = self.model.decision_function(sample)[0]
+        # Typical range is roughly -0.5 to 0.5; map to 0-1 (1 = most anomalous)
+        anomaly_score = max(0.0, min(1.0, 0.5 - raw_score))
+
+        return prediction == -1, anomaly_score
+
+    # ─── Model 3: Rate-of-Change Spike Detection ──────────────────────────
+
+    def detect_spike(self):
+        """Detect sudden jumps by comparing consecutive deltas."""
+        if len(self.history) < 3:
+            return False, []
+
+        reasons = []
+        prev = self.history[-2]
+        curr = self.history[-1]
+
+        for metric in ["cpu", "memory", "latency"]:
+            delta = abs(curr[metric] - prev[metric])
+            # Compute average delta over recent history
+            if len(self.history) >= 5:
+                deltas = [abs(self.history[i][metric] - self.history[i-1][metric])
+                          for i in range(-4, 0)]
+                avg_delta = np.mean(deltas) if deltas else 0
+            else:
+                avg_delta = delta
+
+            # Spike if delta > 3x normal rate AND delta is meaningful
+            spike_threshold = max(avg_delta * 3, 5.0 if metric != "latency" else 0.3)
+            if delta > spike_threshold:
+                reasons.append(f"{metric.upper()} spike detected (Δ{delta:.2f}, normal Δ{avg_delta:.2f})")
+
+        return len(reasons) > 0, reasons
+
+    # ─── Composite Risk Scoring ────────────────────────────────────────────
+
+    def compute_risk_score(self, zscore_hit, spike_hit, forest_hit, forest_score):
+        """Weighted composite score 0-100."""
+        score = 0.0
+
+        # Z-score contributes up to 35 points
+        if zscore_hit:
+            score += 35
+
+        # Spike detection contributes up to 25 points
+        if spike_hit:
+            score += 25
+
+        # Isolation Forest contributes up to 40 points (scaled by anomaly_score)
+        if forest_hit:
+            score += 40 * forest_score
+        else:
+            score += 10 * forest_score  # Even non-anomaly adds a little if score is high
+
+        return min(100.0, max(0.0, score))
+
+    @staticmethod
+    def score_to_level(score):
+        if score >= 80:
+            return "CRITICAL"
+        elif score >= 60:
+            return "HIGH"
+        elif score >= 30:
+            return "MEDIUM"
+        return "LOW"
+
+    # ─── Main Evaluation ──────────────────────────────────────────────────
 
     def evaluate(self, cpu, memory, latency):
-        """Evaluate a new data point against both rules and ML."""
         self.add_data_point(cpu, memory, latency)
-        
-        is_rolling_anomaly = self.detect_rolling_mean_anomaly()
-        is_forest_anomaly = self.detect_isolation_forest_anomaly(cpu, latency)
+        self.total_evaluations += 1
 
-        risk_level = "LOW"
+        # Run all 3 detection models
+        zscore_hit, zscore_reasons = self.detect_zscore_anomaly()
+        spike_hit, spike_reasons = self.detect_spike()
+        forest_hit, forest_score = self.detect_isolation_forest_anomaly(cpu, memory, latency)
+
+        # Composite scoring
+        risk_score = self.compute_risk_score(zscore_hit, spike_hit, forest_hit, forest_score)
+        risk_level = self.score_to_level(risk_score)
+
         reasons = []
+        if zscore_reasons:
+            reasons.extend(zscore_reasons)
+        if spike_reasons:
+            reasons.extend(spike_reasons)
+        if forest_hit:
+            reasons.append(f"Isolation Forest anomaly (score: {forest_score:.2f})")
 
-        if is_rolling_anomaly:
-            risk_level = "HIGH"
-            reasons.append("Sustained high CPU or Latency detected (Rolling Mean)")
-            
-        if is_forest_anomaly:
-            risk_level = "CRITICAL"
-            reasons.append("Unusual system behavior pattern detected (Isolation Forest)")
+        is_anomaly = risk_score >= 30  # Anything MEDIUM or above
+
+        if is_anomaly:
+            self.anomaly_count += 1
+            self.last_anomaly_time = time.time()
 
         return {
-            "anomaly": is_rolling_anomaly or is_forest_anomaly,
+            "anomaly": is_anomaly,
             "risk_level": risk_level,
-            "reasons": reasons
+            "risk_score": round(risk_score, 1),
+            "reasons": reasons,
+            "forest_score": round(forest_score, 3),
+            "models": {
+                "zscore": zscore_hit,
+                "spike": spike_hit,
+                "isolation_forest": forest_hit
+            }
+        }
+
+    # ─── Model Status Report ──────────────────────────────────────────────
+
+    def get_status(self):
+        anomaly_rate = (self.anomaly_count / self.total_evaluations * 100) if self.total_evaluations > 0 else 0
+        confidence = "High" if self.train_count >= 100 else "Medium" if self.train_count >= 40 else "Low"
+
+        return {
+            "data_points": len(self.history),
+            "total_evaluations": self.total_evaluations,
+            "is_trained": self.is_trained,
+            "train_count": self.train_count,
+            "anomaly_count": self.anomaly_count,
+            "anomaly_rate_percent": round(anomaly_rate, 1),
+            "confidence": confidence,
+            "last_anomaly_time": self.last_anomaly_time,
+            "models_active": ["Z-Score Adaptive", "Spike Detection", "Isolation Forest"] if self.is_trained else ["Z-Score Adaptive", "Spike Detection"]
         }
