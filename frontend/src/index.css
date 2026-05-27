@@ -104,6 +104,64 @@ header {
   background: rgba(255, 71, 87, 0.1);
   color: #ff4757;
   border-color: rgba(255, 71, 87, 0.2);
+  animation: pulse-badge 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-badge {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.badge-sim {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  background: rgba(94, 106, 210, 0.15);
+  color: var(--accent);
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid rgba(94, 106, 210, 0.3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ─── Load Shedding Banner ────────────────────────────── */
+
+.load-shedding-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.2rem;
+  margin-bottom: 1rem;
+  background: rgba(255, 71, 87, 0.12);
+  border: 1px solid rgba(255, 71, 87, 0.4);
+  border-radius: 8px;
+  color: #ff4757;
+  font-size: 0.82rem;
+  font-weight: 600;
+  animation: shed-pulse 2s ease-in-out infinite;
+}
+
+@keyframes shed-pulse {
+  0%, 100% { border-color: rgba(255, 71, 87, 0.4); background: rgba(255, 71, 87, 0.12); }
+  50% { border-color: rgba(255, 71, 87, 0.8); background: rgba(255, 71, 87, 0.2); }
+}
+
+.reconnect-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.2rem;
+  margin-bottom: 1rem;
+  background: rgba(255, 165, 2, 0.1);
+  border: 1px solid rgba(255, 165, 2, 0.3);
+  border-radius: 8px;
+  color: var(--warning);
+  font-size: 0.78rem;
+  font-weight: 500;
+  animation: pulse-badge 2s ease-in-out infinite;
 }
 
 /* ─── Stats Row ───────────────────────────────────────── */

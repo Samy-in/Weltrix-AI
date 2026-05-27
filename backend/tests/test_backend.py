@@ -1,7 +1,7 @@
 """AstraOps AI — Backend Test Suite"""
-import sys, random, warnings
+import sys, os, random, warnings
 warnings.filterwarnings('ignore')
-sys.path.insert(0, '.')
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 PASS = 0
 FAIL = 0
@@ -99,8 +99,11 @@ t("MEDIUM = health_check", s4.evaluate({"risk_level": "MEDIUM", "risk_score": 45
 s5 = AutoScaler()
 s5.current_replicas = 5
 s5.cooldown_until = 0
-a5 = s5.evaluate({"risk_level": "LOW", "risk_score": 5, "reasons": []})
-t("Scale down on LOW", a5["action"] == "scale_down" and a5["to_replicas"] == 4)
+low_eval = {"risk_level": "LOW", "risk_score": 5, "reasons": []}
+s5.evaluate(low_eval)  # streak=1
+s5.evaluate(low_eval)  # streak=2
+a5 = s5.evaluate(low_eval)  # streak=3 → scale_down
+t("Scale down on LOW (3 cycles)", a5["action"] == "scale_down" and a5["to_replicas"] == 4)
 
 # ═══ Scraper ═══
 print("\n=== Scraper ===")

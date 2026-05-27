@@ -2,18 +2,20 @@ import time
 
 
 class AutoScaler:
-    """Simulated auto-scaling decision engine.
-    Generates scaling actions based on anomaly detection results.
-    No actual K8s integration — just produces action events for the dashboard.
+    """Auto-scaling decision engine with real worker pool integration.
+    Generates scaling actions and applies them to the worker pool,
+    enabling actual load shedding and capacity management.
     """
 
-    def __init__(self):
+    def __init__(self, worker_pool=None):
         self.current_replicas = 2
         self.max_replicas = 8
         self.min_replicas = 2
         self.cooldown_until = 0  # Timestamp when cooldown expires
         self.cooldown_seconds = 30
         self.action_history = []
+        self.worker_pool = worker_pool
+        self._low_streak = 0  # Consecutive LOW cycles before scale-down
 
     def evaluate(self, anomaly_result):
         """Given an anomaly evaluation, decide on an action."""
@@ -36,7 +38,9 @@ class AutoScaler:
 
         if risk_level == "CRITICAL" and self.current_replicas < self.max_replicas:
             # Scale up aggressively
-            new_replicas = min(self.current_replicas + 2, self.max_replicas)
+            scale_count = 2
+            new_replicas = min(self.current_replicas + scale_count, self.max_replicas)
+            actual_added = new_replicas - self.current_replicas
             action = {
                 "action": "scale_up",
                 "from_replicas": self.current_replicas,
@@ -47,6 +51,10 @@ class AutoScaler:
             }
             self.current_replicas = new_replicas
             self.cooldown_until = now + self.cooldown_seconds
+            self._low_streak = 0
+            # Apply to worker pool
+            if self.worker_pool:
+                self.worker_pool.scale_up(actual_added)
 
         elif risk_level == "HIGH" and self.current_replicas < self.max_replicas:
             # Scale up moderately
@@ -61,20 +69,30 @@ class AutoScaler:
             }
             self.current_replicas = new_replicas
             self.cooldown_until = now + self.cooldown_seconds
+            self._low_streak = 0
+            # Apply to worker pool
+            if self.worker_pool:
+                self.worker_pool.scale_up(1)
 
         elif risk_level == "LOW" and self.current_replicas > self.min_replicas:
-            # Scale down if stable for a while
-            new_replicas = max(self.current_replicas - 1, self.min_replicas)
-            action = {
-                "action": "scale_down",
-                "from_replicas": self.current_replicas,
-                "to_replicas": new_replicas,
-                "message": f"System stable — scaling down {self.current_replicas}→{new_replicas}",
-                "reason": "Risk score below threshold for sustained period",
-                "timestamp": time.strftime("%H:%M:%S")
-            }
-            self.current_replicas = new_replicas
-            self.cooldown_until = now + self.cooldown_seconds
+            self._low_streak += 1
+            # Only scale down after 3 consecutive LOW cycles (stability check)
+            if self._low_streak >= 3:
+                new_replicas = max(self.current_replicas - 1, self.min_replicas)
+                action = {
+                    "action": "scale_down",
+                    "from_replicas": self.current_replicas,
+                    "to_replicas": new_replicas,
+                    "message": f"System stable — scaling down {self.current_replicas}→{new_replicas}",
+                    "reason": "Risk score below threshold for sustained period",
+                    "timestamp": time.strftime("%H:%M:%S")
+                }
+                self.current_replicas = new_replicas
+                self.cooldown_until = now + self.cooldown_seconds
+                self._low_streak = 0
+                # Apply to worker pool
+                if self.worker_pool:
+                    self.worker_pool.scale_down(1)
 
         elif risk_level == "MEDIUM":
             # Issue a health check instead of scaling
@@ -85,6 +103,12 @@ class AutoScaler:
                 "timestamp": time.strftime("%H:%M:%S")
             }
             self.cooldown_until = now + 10  # Short cooldown for health checks
+            self._low_streak = 0
+
+        else:
+            # LOW but already at min — just track stability
+            if risk_level == "LOW":
+                self._low_streak += 1
 
         if action:
             self.action_history.append(action)

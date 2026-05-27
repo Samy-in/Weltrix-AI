@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Activity, ShieldAlert, Cpu, Zap, Wifi, WifiOff, TrendingUp, MemoryStick } from 'lucide-react';
+import { Activity, ShieldAlert, Cpu, Zap, Wifi, WifiOff, TrendingUp, MemoryStick, AlertTriangle, Radio } from 'lucide-react';
 import MetricsChart from './components/MetricsChart';
 import RiskGauge from './components/RiskGauge';
 import ModelStatus from './components/ModelStatus';
@@ -16,6 +16,9 @@ function App() {
   const [riskLevel, setRiskLevel] = useState("LOW");
   const [currentMetrics, setCurrentMetrics] = useState({ cpu: 0, memory: 0, latency: 0 });
   const [riskForecast, setRiskForecast] = useState("STABLE");
+  const [loadShedding, setLoadShedding] = useState(false);
+  const [simulationMode, setSimulationMode] = useState(false);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
   const wsRef = useRef(null);
   const metricsWsRef = useRef(null);
 
@@ -28,6 +31,7 @@ function App() {
       ws.onopen = () => {
         setStatus("Connected to AI Engine");
         setConnected(true);
+        setReconnectAttempts(0);
       };
 
       ws.onmessage = (event) => {
@@ -42,6 +46,12 @@ function App() {
               setRiskScore(data.risk_score);
               setRiskLevel(data.risk_level);
             }
+            if (data.load_shedding !== undefined) {
+              setLoadShedding(data.load_shedding);
+            }
+            if (data.simulated) {
+              setSimulationMode(true);
+            }
           }
         } catch (e) {
           console.error("Failed to parse message", e);
@@ -49,8 +59,9 @@ function App() {
       };
 
       ws.onclose = () => {
-        setStatus("Disconnected");
+        setStatus("Disconnected — Reconnecting...");
         setConnected(false);
+        setReconnectAttempts(prev => prev + 1);
         setTimeout(connect, 3000);
       };
 
@@ -125,18 +136,39 @@ function App() {
     <div className="dashboard-container">
       <header>
         <div className="logo">
-          <h1><Zap className="text-accent" /> AstraOps AI</h1>
+          <h1><Zap className="text-accent" /> Weltrix AI</h1>
         </div>
         <div className="header-right">
+          {simulationMode && (
+            <div className="badge-sim">
+              <Radio size={12} /> Simulation
+            </div>
+          )}
           <div className={`system-status ${systemHealthy ? 'healthy' : 'anomaly'}`}>
             {systemHealthy ? 'System Healthy' : 'Anomaly Detected'}
           </div>
           <div className={`badge-live ${connected ? '' : 'disconnected'}`}>
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
-            {status}
+            {connected ? status : `Reconnecting${reconnectAttempts > 0 ? ` (${reconnectAttempts})` : '...'}`}
           </div>
         </div>
       </header>
+
+      {/* Load Shedding Banner */}
+      {loadShedding && (
+        <div className="load-shedding-banner">
+          <AlertTriangle size={16} />
+          <span>LOAD SHEDDING ACTIVE — System at capacity. Excess requests being rejected (503).</span>
+        </div>
+      )}
+
+      {/* Disconnection Banner */}
+      {!connected && reconnectAttempts > 2 && (
+        <div className="reconnect-banner">
+          <WifiOff size={14} />
+          <span>Connection lost. Attempting reconnection ({reconnectAttempts})... Ensure the backend is running on port 8000.</span>
+        </div>
+      )}
 
       {/* Stats Row */}
       <div className="stats-row">

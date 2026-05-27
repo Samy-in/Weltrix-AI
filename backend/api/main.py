@@ -1,5 +1,6 @@
-from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from prometheus_client import make_asgi_app, Counter, Gauge, Histogram
 from typing import List
 import psutil
@@ -7,8 +8,19 @@ import time
 import random
 import json
 import asyncio
+import sys
+import os
 
-app = FastAPI(title="AstraOps AI API")
+# Allow imports from backend root
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from automation.worker_pool import WorkerPool
+from automation.incident_manager import IncidentManager
+
+app = FastAPI(title="Weltrix AI API")
+
+# Shared self-healing infrastructure
+worker_pool = WorkerPool(min_workers=2, max_workers=8, requests_per_worker=50)
+incident_manager = IncidentManager()
 
 # CORS for frontend dev server
 app.add_middleware(
@@ -63,12 +75,28 @@ scaler_status = {}
 
 
 @app.middleware("http")
-async def monitor_requests(request, call_next):
+async def monitor_requests(request: Request, call_next):
     start_time = time.time()
 
     # Update system level metrics
     CPU_USAGE.set(psutil.cpu_percent())
     MEM_USAGE.set(psutil.virtual_memory().percent)
+
+    # Load shedding check — skip for internal/health endpoints
+    skip_paths = ["/metrics", "/docs", "/openapi.json", "/api/internal/",
+                  "/api/pool/status", "/api/incidents", "/"]
+    path = request.url.path
+    if not any(path.startswith(p) for p in skip_paths):
+        if not worker_pool.submit_request():
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "load_shedding",
+                    "message": "Service at capacity. Load shedding active — request rejected.",
+                    "pool_utilization": worker_pool.utilization,
+                    "retry_after_seconds": 5
+                }
+            )
 
     response = await call_next(request)
 
@@ -130,7 +158,13 @@ async def websocket_metrics(websocket: WebSocket):
 
 @app.get("/")
 def read_root():
-    return {"status": "ok", "message": "AstraOps AI Engine is running."}
+    return {
+        "status": "ok",
+        "service": "Weltrix AI Engine",
+        "load_shedding": worker_pool.load_shedding_active,
+        "pool_workers": worker_pool.current_workers,
+        "active_incident": incident_manager.get_active() is not None
+    }
 
 
 @app.get("/api/predictions")
@@ -180,13 +214,23 @@ async def update_internal_status(data: dict):
 
 @app.get("/simulate-load")
 def simulate_load():
-    """Endpoint that occasionally takes longer to mimic load spikes."""
+    """Simulate a traffic surge — floods the worker pool to trigger load shedding."""
     delay = random.uniform(0.1, 0.5)
     if random.random() > 0.8:
         delay += random.uniform(1.0, 2.0)
 
+    # Spike the worker pool queue to simulate Big Billion Day traffic
+    surge_size = random.randint(60, 120)
+    worker_pool.add_load(surge_size)
+
     time.sleep(delay)
-    return {"status": "success", "simulated_delay_seconds": round(delay, 3)}
+    return {
+        "status": "success",
+        "simulated_delay_seconds": round(delay, 3),
+        "traffic_surge": surge_size,
+        "pool_utilization": f"{worker_pool.utilization * 100:.1f}%",
+        "load_shedding_active": worker_pool.load_shedding_active
+    }
 
 
 @app.get("/simulate-error")
@@ -195,3 +239,27 @@ def simulate_error():
     if random.random() > 0.5:
         return Response(status_code=500, content="Simulated Internal Server Error")
     return {"status": "ok"}
+
+
+# ─── Self-Healing Endpoints ────────────────────────────────────────────────
+
+@app.get("/api/pool/status")
+def get_pool_status():
+    """Worker pool capacity and load shedding state."""
+    return worker_pool.get_status()
+
+
+@app.get("/api/incidents")
+def get_incidents():
+    """Incident history — full self-healing audit trail."""
+    return {
+        "summary": incident_manager.get_summary(),
+        "incidents": incident_manager.get_history(limit=10)
+    }
+
+
+@app.get("/api/incidents/active")
+def get_active_incident():
+    """Currently active incident, or null if system is healthy."""
+    active = incident_manager.get_active()
+    return {"active_incident": active}
