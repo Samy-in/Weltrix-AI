@@ -16,7 +16,8 @@ pandas==3.1.0
 scikit-learn==1.9.1
 
 # Storage, config, logging
-sqlalchemy==2.1.6
+# [asyncio] pulls greenlet, required by sqlalchemy.ext.asyncio (AsyncSession)
+sqlalchemy[asyncio]==2.1.6
 aiosqlite==0.22.1
 asyncpg==0.32.0
 redis==8.1.0
