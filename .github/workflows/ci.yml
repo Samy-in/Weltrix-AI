@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, recover/phase-0-2]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Pytest (core seams)
+        run: pytest tests -v
+
+      - name: Full suite (75 checks)
+        run: python -X utf8 tests/test_backend.py

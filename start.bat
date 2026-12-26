@@ -1,9 +1,9 @@
 @echo off
-title AstraOps AI - Launcher
+title Weltrix AI - Launcher
 color 0A
 
 echo ============================================
-echo       AstraOps AI - Starting Services
+echo       Weltrix AI - Starting Services
 echo ============================================
 echo.
 

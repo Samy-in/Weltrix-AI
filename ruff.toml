@@ -1,0 +1,11 @@
+# Ruff config pinned so every machine (and CI) lints with the same rules.
+# This is the ruff default set (Pyflakes + pycodestyle errors) declared
+# explicitly, so a stray parent-directory config can never widen it.
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# The legacy standalone suite is a script, not a module: imports sit inside
+# sections on purpose, and it keeps the Mac's recovered style. Lint the
+# package code, not this frozen artifact.
+"**/tests/test_backend.py" = ["F401", "E401", "E402", "E712"]

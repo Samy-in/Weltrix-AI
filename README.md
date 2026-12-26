@@ -139,8 +139,8 @@ graph TB
 
 ```bash
 # Clone and launch everything
-git clone https://github.com/Samy-in/AstraOps-AI.git
-cd AstraOps-AI
+git clone https://github.com/Samy-in/Weltrix-AI.git
+cd Weltrix-AI
 
 # Start all services (API + Scraper + Prometheus + Grafana)
 cd infra/docker
@@ -312,21 +312,30 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (33 tests covering all ML models, scaler, and API):
+Run the backend test suite (75 checks covering all ML models, scaler seams, scraper, and API routes):
 
 ```bash
 cd backend
-python test_fix.py
+python -X utf8 tests/test_backend.py
+```
+
+CI (`.github/workflows/ci.yml`) also runs ruff and a pytest set over the core seams on every push:
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest tests -v
 ```
 
 ```
-=== AnomalyDetector ===     ✓ 11 tests
+=== AnomalyDetector ===     ✓ 19 tests
 === MetricsPredictor ===    ✓ 6 tests
 === AutoScaler ===          ✓ 6 tests
+=== AutoScaler seams ===    ✓ 29 tests
 === Scraper ===             ✓ 2 tests
-=== API Routes ===          ✓ 8 tests
+=== API Routes ===          ✓ 13 tests
 ────────────────────────────────────────
-RESULTS: 33 passed, 0 failed
+RESULTS: 75 passed, 0 failed
 ```
 
 <br/>
@@ -370,6 +379,6 @@ MIT License © 2026 [Samyak Dandge](https://github.com/Samy-in)
 
 **Built with 🧠 intelligence and ⚡ speed by [Samyak Dandge](https://github.com/Samy-in)**
 
-[Report Bug](https://github.com/Samy-in/AstraOps-AI/issues) · [Request Feature](https://github.com/Samy-in/AstraOps-AI/issues) · [Discussions](https://github.com/Samy-in/AstraOps-AI/discussions)
+[Report Bug](https://github.com/Samy-in/Weltrix-AI/issues) · [Request Feature](https://github.com/Samy-in/Weltrix-AI/issues) · [Discussions](https://github.com/Samy-in/Weltrix-AI/discussions)
 
 </div>

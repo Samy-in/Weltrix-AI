@@ -1,9 +1,9 @@
 @echo off
-title AstraOps AI - Shutdown
+title Weltrix AI - Shutdown
 color 0C
 
 echo ============================================
-echo       AstraOps AI - Stopping Services
+echo       Weltrix AI - Stopping Services
 echo ============================================
 echo.
 
