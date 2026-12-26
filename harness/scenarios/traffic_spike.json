@@ -1,0 +1,2 @@
+{"name":"traffic_spike","duration_s":300,"base_rps":10,"period_s":90,"amp":0.25,"jitter":0.1,"seed":1,
+ "faults":[{"name":"spike","start":120,"end":180,"rps":40}]}

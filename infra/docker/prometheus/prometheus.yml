@@ -2,6 +2,10 @@ global:
   scrape_interval: 2s # Very short interval for fast feedback during local testing
 
 scrape_configs:
+  # The victim is the system Weltrix watches. It exports the SAME metric names
+  # as the product API (app_cpu_usage_percent, ...), and the scraper reads
+  # result[0] of each query, so scraping both would feed Weltrix a
+  # nondeterministic mix of the two. One job, pointed at the victim.
   - job_name: 'astraops_fastapi'
     static_configs:
-      - targets: ['api:8000']
+      - targets: ['victim:8100']

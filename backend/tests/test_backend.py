@@ -1,5 +1,5 @@
 """AstraOps AI — Backend Test Suite"""
-import sys, os, random, warnings
+import sys, os, random, time, warnings
 warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
@@ -50,6 +50,71 @@ d3 = AnomalyDetector(max_history=50)
 for i in range(100):
     d3.evaluate(random.uniform(20, 40), 50, 0.1)
 t("History bounded", len(d3.history) <= 50)
+
+# A sustained fault must not be absorbed into the detector's own reference.
+# Latency values are the ones measured under Docker for a 45s 400ms fault; the
+# rise is gradual because Prometheus averages over a 1m window.
+QUIET_LAT = [0.0100, 0.0100, 0.0043, 0.0046, 0.0045, 0.0045, 0.0045, 0.0044, 0.0051, 0.0053]
+FAULT_LAT = [0.0393, 0.1060, 0.1380, 0.1677, 0.1810, 0.2043, 0.2522, 0.2874,
+             0.3314, 0.3294, 0.3306, 0.3112, 0.2617, 0.2265, 0.2142]
+d4 = AnomalyDetector()
+for lat in QUIET_LAT + QUIET_LAT:
+    d4.evaluate(20, 50, lat)
+sustained = [d4.evaluate(20, 50, lat)["anomaly"] for lat in FAULT_LAT]
+# sustained[0] is the first fault sample, still under the +100ms gross margin.
+t("Sustained fault stays flagged", all(sustained[1:]), f"{sustained}")
+# ...and recovery still clears, or incidents would never resolve.
+for lat in QUIET_LAT:
+    r4 = d4.evaluate(20, 50, lat)
+t("Recovery clears", r4["anomaly"] == False, f"{r4['risk_score']} {r4['reasons']}")
+
+# A metric that merely drifts must NOT hold the reference: an ungated freeze
+# latched this exact cpu swing (measured under Docker) into a 169s incident.
+QUIET_CPU = [13.9, 13.0, 12.0, 9.9, 11.0, 11.0, 10.0, 10.0, 12.0, 13.0]
+DRIFT_CPU = [15.0, 16.0, 17.0, 15.9, 17.9, 17.9, 20.0, 20.8, 20.9, 19.9,
+             19.0, 19.0, 15.9, 18.9, 20.9]
+d8 = AnomalyDetector()
+for cpu in QUIET_CPU + QUIET_CPU:
+    d8.evaluate(cpu, 50, 0.01)
+drift = [d8.evaluate(cpu, 50, 0.01)["anomaly"] for cpu in DRIFT_CPU]
+t("Slow drift does not latch", sum(drift) == 0, f"{drift}")
+
+# The breach must clear the sigma threshold by an absolute margin too: on this
+# cpu swing a 2-sigma excursion is routine, and a marginal breach alone used to
+# open an incident (measured: 4 per 720s on a null run, all 0.36-1.12 points
+# over). A real cpu fault arrives tens of points high and must still be caught.
+d9 = AnomalyDetector()
+for cpu in QUIET_CPU * 2:
+    d9.evaluate(cpu, 50, 0.01)
+t("Marginal cpu breach rejected", not d9.evaluate(14.5, 50, 0.01)["models"]["zscore"])
+t("Gross cpu breach still caught", d9.evaluate(70, 50, 0.01)["models"]["zscore"])
+
+# ...and the freeze is bounded, or a stale reference pins an incident open.
+# cpu/memory held flat so only the latency breach can swing the verdict.
+rnd = random.Random(5)
+d7 = AnomalyDetector(freeze_limit=8)
+for i in range(12):
+    d7.evaluate(30, 50, 0.05 + rnd.uniform(-0.02, 0.02))
+latched = [d7.evaluate(30, 50, 0.4)["anomaly"] for _ in range(30)]
+t("Freeze bounded by freeze_limit",
+  latched[:9] == [True] * 9 and not any(latched[-10:]), f"{latched}")
+
+# Retrain gate must survive a saturated history window.
+d5 = AnomalyDetector(max_history=60)
+for i in range(60):
+    d5.evaluate(30, 50, 0.1)
+first = d5.train_count
+for i in range(60):
+    d5.evaluate(30, 50, 0.1)
+t("Retrains on saturated history", d5.train_count > first, f"{first} -> {d5.train_count}")
+
+# The scaler must be fitted and applied, not just constructed.
+d6 = AnomalyDetector()
+for i in range(40):
+    d6.evaluate(random.uniform(10, 90), 50 + random.uniform(-1, 1), random.uniform(0.04, 0.06))
+hit, score = d6.detect_isolation_forest_anomaly(50, 50, 0.5)
+t("Forest pipeline scales at predict time",
+  hasattr(d6.model[0], "mean_") and 0.0 <= score <= 1.0, f"{score}")
 
 # ═══ Predictor ═══
 print("\n=== MetricsPredictor ===")
@@ -105,11 +170,121 @@ s5.evaluate(low_eval)  # streak=2
 a5 = s5.evaluate(low_eval)  # streak=3 → scale_down
 t("Scale down on LOW (3 cycles)", a5["action"] == "scale_down" and a5["to_replicas"] == 4)
 
+# ═══ AutoScaler seams: decide / shield / execute ═══
+print("\n=== AutoScaler seams ===")
+from automation.scaler import Intent
+
+# decide() is pure: same answer twice, no state touched, no pool needed.
+s6 = AutoScaler()
+s6.current_replicas = 4
+crit = {"risk_level": "CRITICAL", "risk_score": 90, "reasons": ["cpu", "lat"]}
+i1 = s6.decide(crit)
+i2 = s6.decide(crit)
+t("decide is repeatable", i1 == i2)
+t("decide leaves replicas alone", s6.current_replicas == 4)
+t("decide leaves streak alone", s6._low_streak == 0)
+t("decide clamps to max", s6.decide({"risk_level": "CRITICAL", "reasons": []}).target_replicas == 6)
+s6.current_replicas = 7
+t("decide clamps at ceiling", s6.decide(crit).target_replicas == 8)
+
+# decide() on LOW reports the next streak without storing it.
+s7 = AutoScaler()
+s7.current_replicas = 5
+t("decide reports next streak", s7.decide(low_eval).low_streak == 1 and s7._low_streak == 0)
+
+# shield() denies the three invariants that exist today.
+s8 = AutoScaler()
+t("shield allows a sane intent",
+  s8.shield(Intent("scale_up", 2, 3)).allowed)
+t("shield denies above max",
+  s8.shield(Intent("scale_up", 2, 9)).reason == "above_max_replicas")
+t("shield denies at max",
+  s8.shield(Intent("scale_up", 8, 8)).reason == "at_max_replicas")
+t("shield denies below min",
+  s8.shield(Intent("scale_down", 3, 1)).reason == "below_min_replicas")
+t("shield denies at min",
+  s8.shield(Intent("scale_down", 2, 2)).reason == "at_min_replicas")
+s8.cooldown_until = time.time() + 30
+t("shield denies during cooldown",
+  s8.shield(Intent("scale_up", 2, 3)).reason == "cooldown")
+t("shield is pure", s8.current_replicas == 2 and not s8.action_history)
+
+# execute() is the only seam that moves anything.
+class _RecordingPool:
+    def __init__(self): self.calls = []
+    def scale_up(self, n): self.calls.append(("up", n))
+    def scale_down(self, n): self.calls.append(("down", n))
+
+s9 = AutoScaler(worker_pool=_RecordingPool())
+s9.execute(Intent("scale_up", 2, 4, "r", "m", 30))
+t("execute moves replicas", s9.current_replicas == 4)
+t("execute sets cooldown", s9.cooldown_until > time.time())
+t("execute drives the pool", s9.worker_pool.calls == [("up", 2)])
+t("execute records history", len(s9.action_history) == 1)
+
+t("default mode is enforce", AutoScaler().mode == "enforce")
+s10 = AutoScaler(worker_pool=_RecordingPool(), mode="observe")
+obs = s10.execute(Intent("scale_up", 2, 4, "r", "m", 30))
+t("observe changes nothing",
+  obs["to_replicas"] == 4 and s10.current_replicas == 2
+  and not s10.worker_pool.calls and not s10.action_history)
+s11 = AutoScaler(worker_pool=_RecordingPool(), mode="dry_run")
+s11.execute(Intent("scale_up", 2, 4, "r", "m", 30))
+t("dry_run skips the pool only",
+  s11.current_replicas == 4 and not s11.worker_pool.calls)
+
+# ═══ AutoScaler trajectory (behaviour frozen before the seam split) ═══
+# Golden values were recorded by running the pre-refactor scaler; the split
+# must reproduce them exactly. Cooldown is cleared between steps so the
+# sequence (not the clock) is what is under test.
+pool = _RecordingPool()
+s12 = AutoScaler(worker_pool=pool)
+traj = []
+for lv in ["LOW", "HIGH", "CRITICAL", "LOW", "LOW", "LOW"]:
+    s12.cooldown_until = 0
+    a = s12.evaluate({"risk_level": lv, "risk_score": 50, "reasons": ["r1", "r2"]})
+    traj.append(((a or {}).get("action"), s12.current_replicas, s12._low_streak))
+t("Trajectory LOW/HIGH/CRITICAL/LOW×3", traj == [
+    (None, 2, 1), ("scale_up", 3, 0), ("scale_up", 5, 0),
+    (None, 5, 1), (None, 5, 2), ("scale_down", 4, 0)])
+t("Trajectory pool calls", pool.calls == [("up", 1), ("up", 2), ("down", 1)])
+t("Trajectory history", [h["action"] for h in s12.action_history]
+  == ["scale_up", "scale_up", "scale_down"])
+
+# Cooldown really blocks, and does not advance the stability streak.
+s13 = AutoScaler()
+s13.evaluate({"risk_level": "HIGH", "risk_score": 65, "reasons": []})
+cd = s13.evaluate(low_eval)
+t("Cooldown returns cooldown action", cd["action"] == "cooldown" and cd["replicas"] == 3)
+t("Cooldown does not advance streak", s13._low_streak == 0)
+
+# At max, CRITICAL is denied without touching anything (old fall-through).
+s14 = AutoScaler()
+s14.current_replicas = 8
+t("CRITICAL at max = None", s14.evaluate(crit) is None)
+t("CRITICAL at max sets no cooldown", s14.cooldown_until == 0 and not s14.action_history)
+
+# At min, LOW keeps counting forever and never scales down.
+s15 = AutoScaler()
+for _ in range(5):
+    s15.evaluate(low_eval)
+t("LOW at min never scales", s15.current_replicas == 2 and not s15.action_history)
+t("LOW at min keeps counting", s15._low_streak == 5)
+
 # ═══ Scraper ═══
 print("\n=== Scraper ===")
+import asyncio
+import httpx
 from metrics_ingestion.scraper import detector, predictor, scaler, fetch_metric
 t("Imports ok", True)
-t("Prom fallback = 0.0", fetch_metric("nonexistent") == 0.0)
+
+async def _prom_fallback():
+    # fetch_metric is async now and takes an httpx client; an unreachable
+    # Prometheus must degrade to 0.0 rather than raise.
+    async with httpx.AsyncClient() as client:
+        return await fetch_metric(client, "nonexistent")
+
+t("Prom fallback = 0.0", asyncio.run(_prom_fallback()) == 0.0)
 
 # ═══ API ═══
 print("\n=== API Routes ===")
@@ -118,6 +293,11 @@ routes = [r.path for r in app.routes]
 t("/api/predictions", "/api/predictions" in routes)
 t("/api/model/status", "/api/model/status" in routes)
 t("/api/scaler/status", "/api/scaler/status" in routes)
+t("/healthz", "/healthz" in routes)
+t("/readyz", "/readyz" in routes)
+t("/api/metrics/history", "/api/metrics/history" in routes)
+t("/api/internal/events", "/api/internal/events" in routes)
+t("/ws/alerts", "/ws/alerts" in routes)
 t("/ws/internal/alerts", "/ws/internal/alerts" in routes)
 t("/ws/metrics/stream", "/ws/metrics/stream" in routes)
 t("/simulate-load", "/simulate-load" in routes)

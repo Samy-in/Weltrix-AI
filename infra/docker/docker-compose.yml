@@ -1,11 +1,52 @@
-version: '3.8'
-
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=weltrix
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-weltrix-dev-password}
+      - POSTGRES_DB=weltrix
+    volumes:
+      # Named, not anonymous. Phase 1 exists so incidents and metric history
+      # survive a restart; on an anonymous volume that survival is accidental.
+      - weltrix_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weltrix -d weltrix"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: always
+
   api:
     build:
-      context: ../../backend/api
+      # backend/, not backend/api/: main.py imports core, automation and ml_engine.
+      context: ../../backend
+      dockerfile: api/Dockerfile
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://weltrix:${POSTGRES_PASSWORD:-weltrix-dev-password}@postgres:5432/weltrix
+      - REDIS_URL=redis://redis:6379/0
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-weltrix-dev-internal-token}
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: always
 
   scraper:
@@ -13,12 +54,35 @@ services:
       context: ../../backend
       dockerfile: metrics_ingestion/Dockerfile
     environment:
+      - DATABASE_URL=postgresql+asyncpg://weltrix:${POSTGRES_PASSWORD:-weltrix-dev-password}@postgres:5432/weltrix
       - PROMETHEUS_URL=http://prometheus:9090/api/v1/query
-      - WEBSOCKET_URL=ws://api:8000/ws/internal/alerts
       - API_URL=http://api:8000
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-weltrix-dev-internal-token}
+      # Off in Docker: a silent fall back to generated numbers would make a
+      # harness run look like it worked when Prometheus was never read.
+      - SIMULATION_MODE=false
     depends_on:
-      - api
-      - prometheus
+      api:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    restart: always
+
+  victim:
+    build:
+      context: ../../harness/victim
+    environment:
+      # Must equal mem_limit below: the victim reports RSS as a percentage of
+      # this budget, so the two disagreeing makes every memory number wrong.
+      - VICTIM_MEM_BUDGET_MB=768
+    mem_limit: 768m
+    ports:
+      - "8100:8100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8100/healthz')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: always
 
   prometheus:
@@ -33,14 +97,22 @@ services:
       - '--web.enable-lifecycle'
     ports:
       - "9090:9090"
+    depends_on:
+      victim:
+        condition: service_healthy
     restart: always
 
   grafana:
     image: grafana/grafana:latest
     ports:
-      - "3000:3000"
+      # Host 3001: an unrelated process holds 3000 on this machine, and the
+      # clash aborted the whole `docker compose up`. Nothing here uses grafana.
+      - "3001:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     depends_on:
       - prometheus
     restart: always
+
+volumes:
+  weltrix_pgdata:

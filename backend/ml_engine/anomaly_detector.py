@@ -1,16 +1,41 @@
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 import time
 
 
 class AnomalyDetector:
-    def __init__(self, rolling_window_size=10, max_history=200):
+    def __init__(self, rolling_window_size=10, max_history=200, freeze_limit=30):
         self.rolling_window_size = rolling_window_size
         self.max_history = max_history
         self.history = []
-        self.model = IsolationForest(contamination=0.05, n_estimators=150, random_state=42)
+        # The z-score reference: recent samples that were NOT anomalous. Keeping
+        # it separate from `history` is what stops a sustained fault from
+        # raising its own threshold (see _update_baseline).
+        self.baseline = []
+        # How many consecutive anomalous samples the frozen reference survives
+        # before it is thrown away and relearned. ~1.6x the longest incident
+        # measured on this stack (19 samples / 93s at a 5s scrape interval).
+        self.freeze_limit = freeze_limit
+        self._frozen_for = 0
+        # Scale inside the pipeline so the same transform is fitted and applied
+        # at predict time. Measured no-op for *this* estimator: sklearn's
+        # IsolationForest picks a feature uniformly at random and a cut
+        # uniformly within that feature's range in the node, so it is exactly
+        # invariant to per-feature affine scaling — cpu's 0-100 range does not
+        # drown out latency's 0-0.5. The scaler is here so that swapping in any
+        # distance- or density-based detector (LOF, OCSVM, kNN) does not
+        # silently become range-dominated.
+        self.model = make_pipeline(
+            StandardScaler(),
+            IsolationForest(contamination=0.05, n_estimators=150, random_state=42),
+        )
         self.is_trained = False
+        # Monotonic count of points ever seen. `len(history)` saturates at
+        # max_history, which used to freeze the retrain gate forever.
+        self.points_seen = 0
         self.train_count = 0
         self.last_anomaly_time = None
         self.anomaly_count = 0
@@ -23,35 +48,110 @@ class AnomalyDetector:
             "latency": latency,
             "timestamp": time.time()
         })
+        self.points_seen += 1
         if len(self.history) > self.max_history:
             self.history.pop(0)
 
+    def _update_baseline(self, point):
+        """Extend the z-score reference with a sample judged normal.
+
+        Anomalous samples are deliberately excluded. A rolling window that
+        includes the fault converges on it: the mean rises to meet the signal,
+        the deviation collapses, and the detector loses an incident that is
+        still happening.
+
+        shortcut: a fault sustained past `freeze_limit` samples is relearned as
+        normal and its incident resolves — the old bug, bounded to ~150s at the
+        5s scrape interval instead of ~20s. The cap is what stops a stale
+        reference (a noise blip, or a workload whose normal really did shift)
+        from holding an incident open indefinitely. Upgrade to a trend- or
+        changepoint-based reference when a measured experiment justifies it.
+        """
+        self.baseline.append(point)
+        if len(self.baseline) > self.rolling_window_size:
+            self.baseline.pop(0)
+
     # ─── Model 1: Adaptive Z-Score Detection ───────────────────────────────
 
+    # How far above the reference mean a sample must sit to count as a gross
+    # departure: 10x the metric's noise floor, i.e. +5 points cpu or memory,
+    # +100ms latency. A 2-sigma excursion is routine on a metric that wanders
+    # (cpu swings 10-32 here as load oscillates) and must not freeze anything —
+    # that latches ordinary noise into a permanent incident.
+    #
+    # Deliberately NOT scaled by the window's std: std jumps the moment one
+    # fault sample leaks into the reference, so a sigma-based test disarms
+    # itself. That feedback loop is what lost the incident in the first place.
+    FREEZE_FLOOR_MULTIPLE = 10
+
     def detect_zscore_anomaly(self):
-        """Flag metrics that exceed rolling_mean + 2*std (adaptive thresholds)."""
-        if len(self.history) < self.rolling_window_size:
-            return False, []
+        """Flag metrics that exceed baseline_mean + 2*std + margin.
 
-        window = self.history[-self.rolling_window_size:]
+        The reference is `self.baseline` (recent *normal* samples) rather than
+        the raw rolling window, so a sustained fault cannot raise its own bar.
+
+        Returns (hit, reasons, gross) — `gross` means some metric is far enough
+        outside the reference to justify freezing it (see _update_baseline).
+        """
+        if len(self.baseline) < self.rolling_window_size:
+            return False, [], False
+
+        # The window is the frozen/normal reference plus the sample being
+        # judged. Including the current sample (as the original rolling window
+        # did) damps the threshold on a metric that is merely ramping, which is
+        # what keeps the false-positive rate down; the other 10 samples staying
+        # normal is what keeps a sustained fault visible.
+        window = self.baseline + [self.history[-1]]
         reasons = []
+        gross = False
 
-        # Minimum std thresholds per metric to avoid false positives on stable systems
+        # Per-metric noise floor: below this the spread is measurement jitter,
+        # not signal, so it must not set the scale of the threshold.
         min_std_thresholds = {"cpu": 0.5, "memory": 0.5, "latency": 0.01}
+
+        # Deadband past the sigma threshold, in the metric's own units. A purely
+        # relative test disarms itself on a metric that wanders: cpu here swings
+        # 10-32 as load oscillates, so the window mean lags the rise and the
+        # sample under test clears mean + 2*std by a fraction of a point on
+        # ordinary noise. Measured on a 720s null run (no fault injected): four
+        # incidents, every one a cpu breach of 0.36-1.12 points. 2.0 points
+        # clears the worst observed with headroom and leaves 0 of 142 samples
+        # above the anomaly line, while a real cpu fault saturates a core and
+        # arrives tens of points high.
+        #
+        # Latency is deliberately 0. Its fault signature here is a ramp, not a
+        # step — Prometheus averages over rate(...[1m]), so a 400ms dependency
+        # fault reaches the detector over ~60s in ~30ms increments. A deadband
+        # lets the reference absorb each increment, and the fault never breaches
+        # at all: measured 18/18 fault samples flagged at margin 0, 0/18 at
+        # margin 0.04. The std floor is what suppresses latency jitter.
+        breach_margins = {"cpu": 2.0, "memory": 2.0, "latency": 0.0}
 
         for metric in ["cpu", "memory", "latency"]:
             values = [d[metric] for d in window]
             mean = np.mean(values)
             std = np.std(values)
             current = values[-1]
+            floor = min_std_thresholds[metric]
 
-            # Avoid false positives when std is near zero (stable system)
-            threshold = mean + 2 * max(std, 0.01)
+            # Avoid false positives when std is near zero (stable system), and
+            # require the breach to clear the sigma threshold by an absolute
+            # margin as well (see breach_margins).
+            threshold = mean + 2 * max(std, 0.01) + breach_margins[metric]
+            # Gross is measured against the reference alone — including the
+            # sample under test would let it raise its own bar.
+            gross_metric = (current > np.mean(values[:-1])
+                            + self.FREEZE_FLOOR_MULTIPLE * floor)
 
-            if current > threshold and std > min_std_thresholds[metric]:
+            # The std floor suppresses marginal breaches on a quiet system, but
+            # it must not suppress a gross one: a frozen reference is quiet by
+            # construction, and the old guard made detection need its own noise.
+            if current > threshold and (std > floor or gross_metric):
                 reasons.append(f"{metric.upper()} z-score breach ({current:.2f} > {threshold:.2f})")
+            if gross_metric:
+                gross = True
 
-        return len(reasons) > 0, reasons
+        return len(reasons) > 0, reasons, gross
 
     # ─── Model 2: Multi-Feature Isolation Forest ───────────────────────────
 
@@ -62,7 +162,7 @@ class AnomalyDetector:
         df = pd.DataFrame(self.history)[["cpu", "memory", "latency"]]
         self.model.fit(df)
         self.is_trained = True
-        self.train_count = len(self.history)
+        self.train_count = self.points_seen
         return True
 
     def detect_isolation_forest_anomaly(self, cpu, memory, latency):
@@ -72,7 +172,7 @@ class AnomalyDetector:
                 return False, 0.0
 
         # Retrain periodically (every 50 new points)
-        if len(self.history) - self.train_count >= 50:
+        if self.points_seen - self.train_count >= 50:
             self.train_isolation_forest()
 
         sample = pd.DataFrame([[cpu, memory, latency]], columns=["cpu", "memory", "latency"])
@@ -151,7 +251,7 @@ class AnomalyDetector:
         self.total_evaluations += 1
 
         # Run all 3 detection models
-        zscore_hit, zscore_reasons = self.detect_zscore_anomaly()
+        zscore_hit, zscore_reasons, gross_breach = self.detect_zscore_anomaly()
         spike_hit, spike_reasons = self.detect_spike()
         forest_hit, forest_score = self.detect_isolation_forest_anomaly(cpu, memory, latency)
 
@@ -172,6 +272,18 @@ class AnomalyDetector:
         if is_anomaly:
             self.anomaly_count += 1
             self.last_anomaly_time = time.time()
+
+        if is_anomaly and gross_breach:
+            self._frozen_for += 1
+            if self._frozen_for > self.freeze_limit:
+                # Held the reference too long to still trust it: drop it and
+                # relearn from the next rolling_window_size samples.
+                self.baseline.clear()
+                self._frozen_for = 0
+        else:
+            # Marginal breaches keep the reference adaptive, as before.
+            self._frozen_for = 0
+            self._update_baseline(self.history[-1])
 
         return {
             "anomaly": is_anomaly,

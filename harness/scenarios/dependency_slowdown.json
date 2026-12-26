@@ -1,0 +1,2 @@
+{"name":"dependency_slowdown","duration_s":300,"base_rps":10,"period_s":90,"amp":0.25,"jitter":0.1,"seed":3,
+ "faults":[{"name":"slow_dep","start":120,"end":210,"victim":{"latency_ms":400}}]}

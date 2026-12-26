@@ -1,0 +1,2 @@
+{"name":"memory_leak","duration_s":480,"base_rps":10,"period_s":90,"amp":0.25,"jitter":0.1,"seed":2,
+ "faults":[{"name":"leak","start":90,"end":390,"victim":{"leak_mb_per_s":1}}]}

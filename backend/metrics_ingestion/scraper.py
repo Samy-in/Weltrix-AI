@@ -1,41 +1,51 @@
-import time
-import requests
-import json
+"""Weltrix AI — metrics ingestion and self-healing engine.
+
+The single writer of engine state. Scrapes (or simulates) metrics, runs the ML
+models, decides scaling, persists everything, and publishes alerts/actions to
+the API for fan-out.
+
+All I/O here is async: the previous version used blocking `requests` calls
+inside the event loop, stalling it for up to 18s per 5s cycle.
+"""
 import asyncio
-import websockets
-import sys
+import math
 import os
 import random
-import math
+import sys
+import time
 
-# Append parent dir so we can import the ML engine
+import httpx
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ml_engine.anomaly_detector import AnomalyDetector
-from ml_engine.predictor import MetricsPredictor
+
+from automation.incident_manager import IncidentManager
 from automation.scaler import AutoScaler
 from automation.worker_pool import WorkerPool
-from automation.incident_manager import IncidentManager
+from core import repository as repo
+from core.config import get_settings
+from core.db import init_db, session_scope
+from core.logging import configure_logging
+from ml_engine.anomaly_detector import AnomalyDetector
+from ml_engine.predictor import MetricsPredictor
 
-PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "http://localhost:9090/api/v1/query")
-WEBSOCKET_URL = os.environ.get("WEBSOCKET_URL", "ws://localhost:8000/ws/internal/alerts")
-API_URL = os.environ.get("API_URL", "http://localhost:8000")
-SIMULATION_MODE = os.environ.get("SIMULATION_MODE", "true").lower() == "true"
-SCRAPER_INTERVAL = int(os.environ.get("SCRAPER_INTERVAL", "5"))
+settings = get_settings()
+log = configure_logging("scraper")
 
-# Shared instances
-worker_pool = WorkerPool(min_workers=2, max_workers=8)
+worker_pool = WorkerPool(min_workers=settings.worker_pool_min,
+                         max_workers=settings.worker_pool_max)
 incident_manager = IncidentManager()
 detector = AnomalyDetector()
 predictor = MetricsPredictor()
 scaler = AutoScaler(worker_pool=worker_pool)
 
+_headers = ({"X-Weltrix-Token": settings.internal_token}
+            if settings.internal_token else {})
 
-# ─── Fallback Data Simulator ──────────────────────────────────────────────
 
 class MetricsSimulator:
-    """Generates realistic simulated metrics when Prometheus is unavailable.
-    Simulates a live system with baseline activity and occasional spikes
-    (mimics traffic patterns like Flipkart Big Billion Days).
+    """Realistic simulated metrics for when Prometheus is unavailable.
+
+    Baseline activity with a daily sinusoid and occasional traffic surges.
     """
 
     def __init__(self):
@@ -47,10 +57,8 @@ class MetricsSimulator:
         self._spike_remaining = 0
 
     def generate(self):
-        """Produce one tick of simulated metrics."""
         self._tick += 1
 
-        # Occasionally trigger a spike (every ~40 ticks on average)
         if not self._spike_active and random.random() < 0.025:
             self._spike_active = True
             self._spike_remaining = random.randint(5, 12)
@@ -60,16 +68,12 @@ class MetricsSimulator:
             if self._spike_remaining <= 0:
                 self._spike_active = False
 
-        # Baseline with noise
         cpu_noise = random.gauss(0, 2.5)
         mem_noise = random.gauss(0, 1.5)
         lat_noise = random.gauss(0, 0.005)
-
-        # Sinusoidal daily pattern (compressed to ~200 ticks per "day")
         daily_factor = 1 + 0.15 * math.sin(self._tick * 0.03)
 
         if self._spike_active:
-            # Traffic spike — simulate Big Billion Day style surge
             spike_intensity = random.uniform(1.8, 3.5)
             cpu = min(98, self._cpu_base * spike_intensity + cpu_noise)
             memory = min(95, self._mem_base * 1.5 + mem_noise)
@@ -85,183 +89,183 @@ class MetricsSimulator:
 simulator = MetricsSimulator()
 
 
-def fetch_metric(query):
-    """Query Prometheus for the latest value of a metric."""
+async def fetch_metric(client: httpx.AsyncClient, query: str) -> float:
     try:
-        response = requests.get(PROMETHEUS_URL, params={"query": query}, timeout=5)
+        response = await client.get(settings.prometheus_url,
+                                    params={"query": query}, timeout=5)
         data = response.json()
         if data["status"] == "success" and data["data"]["result"]:
             return float(data["data"]["result"][0]["value"][1])
         return 0.0
-    except Exception as e:
-        print(f"Error fetching {query}: {e}")
+    except Exception as exc:
+        log.debug("prometheus_query_failed", query=query, error=str(exc))
         return 0.0
 
 
-def fetch_metrics_or_simulate():
-    """Try Prometheus first; fall back to simulator if unavailable."""
-    cpu = fetch_metric("app_cpu_usage_percent")
-    memory = fetch_metric("app_memory_usage_percent")
+async def fetch_metrics_or_simulate(client: httpx.AsyncClient):
+    """Try Prometheus first; fall back to the simulator if unreachable."""
+    # sum() because the histogram is labelled by endpoint: without it the query
+    # returns one series per endpoint and fetch_metric reads result[0], i.e. an
+    # arbitrary endpoint's latency. Summed, this is the service's
+    # request-weighted mean and always a single series.
+    latency_query = ('sum(rate(app_request_latency_seconds_sum[1m])) / '
+                     'sum(rate(app_request_latency_seconds_count[1m]))')
+    cpu, memory, latency = await asyncio.gather(
+        fetch_metric(client, "app_cpu_usage_percent"),
+        fetch_metric(client, "app_memory_usage_percent"),
+        fetch_metric(client, latency_query),
+    )
 
-    latency_query = 'rate(app_request_latency_seconds_sum[1m]) / rate(app_request_latency_seconds_count[1m])'
-    latency = fetch_metric(latency_query)
-
-    # If all metrics are zero, Prometheus is likely unreachable
     if cpu == 0.0 and memory == 0.0 and latency == 0.0:
-        if SIMULATION_MODE:
+        if settings.simulation_mode:
             cpu, memory, latency = simulator.generate()
-            return cpu, memory, latency, True  # simulated=True
-        # Not in sim mode — return zeros
+            return cpu, memory, latency, True
         return 0.0, 0.0, 0.01, False
 
-    if str(latency) == 'nan' or latency == 0.0:
+    if str(latency) == "nan" or latency == 0.0:
         latency = 0.01
 
     return cpu, memory, latency, False
 
 
-def push_status_update(model_status, predictions, scaler_status, risk_score, metrics,
-                       pool_status, incident_active):
-    """Push internal state to the API for REST endpoint serving."""
+async def push_status(client: httpx.AsyncClient, payload: dict) -> None:
     try:
-        requests.post(f"{API_URL}/api/internal/update-status", json={
-            "model_status": model_status,
-            "predictions": predictions,
-            "scaler_status": scaler_status,
-            "risk_score": risk_score,
-            "latest_metrics": metrics,
-            "pool_status": pool_status,
-            "incident_active": incident_active
-        }, timeout=3)
-    except Exception as e:
-        print(f"Could not push status update: {e}")
+        await client.post(f"{settings.api_url}/api/internal/update-status",
+                          json=payload, headers=_headers, timeout=3)
+    except Exception as exc:
+        log.warning("status_push_failed", error=str(exc))
+
+
+async def publish_event(client: httpx.AsyncClient, event: dict) -> None:
+    """Publish an alert or action through the API's event bus."""
+    try:
+        await client.post(f"{settings.api_url}/api/internal/events",
+                          json=event, headers=_headers, timeout=3)
+    except Exception as exc:
+        log.warning("event_publish_failed", kind=event.get("type"), error=str(exc))
 
 
 async def analyze_and_alert():
-    """Main loop: Scrape/simulate metrics, run ML models, manage self-healing."""
     cycle_count = 0
     consecutive_low = 0
 
-    while True:
-        try:
-            # 1. Get metrics (Prometheus or simulated)
-            cpu, memory, latency, is_simulated = fetch_metrics_or_simulate()
+    async with httpx.AsyncClient() as client:
+        while True:
+            try:
+                cpu, memory, latency, is_simulated = await fetch_metrics_or_simulate(client)
 
-            mode_tag = " [SIM]" if is_simulated else ""
-            print(f"[{cycle_count}]{mode_tag} CPU: {cpu:.2f}% | Mem: {memory:.2f}% | Lat: {latency:.4f}s")
+                result = detector.evaluate(cpu, memory, latency)
+                predictor.update(cpu, memory, latency)
+                predictions = predictor.predict()
+                action = scaler.evaluate(result)
+                worker_pool.tick()
 
-            # 2. Run ML Anomaly Detection
-            result = detector.evaluate(cpu, memory, latency)
+                risk_level = result.get("risk_level", "LOW")
+                risk_score = result.get("risk_score", 0)
 
-            # 3. Update predictor
-            predictor.update(cpu, memory, latency)
-            predictions = predictor.predict()
+                log.info("tick", cycle=cycle_count, cpu=round(cpu, 2),
+                         memory=round(memory, 2), latency=round(latency, 4),
+                         risk=risk_score, level=risk_level, simulated=is_simulated)
 
-            # 4. Run automation scaler (now wired to worker pool)
-            action = scaler.evaluate(result)
+                # ── Persist sample + incident lifecycle ────────────────────
+                async with session_scope() as session:
+                    await repo.add_metric_sample(
+                        session, cpu=cpu, memory=memory, latency=latency,
+                        risk_score=risk_score, risk_level=risk_level,
+                        is_simulated=is_simulated,
+                    )
 
-            # 5. Worker pool maintenance — drain queue each tick
-            worker_pool.tick()
+                    active = await repo.active_incident(session)
 
-            # 6. Incident management
-            risk_level = result.get("risk_level", "LOW")
-            risk_score = result.get("risk_score", 0)
-
-            if result["anomaly"] and not incident_manager.get_active():
-                # Open new incident
-                incident_manager.open_incident(
-                    trigger_reason=" | ".join(result["reasons"]),
-                    risk_level=risk_level,
-                    risk_score=risk_score
-                )
-                print(f"  >>> INCIDENT OPENED — {risk_level} ({risk_score})")
-
-            elif incident_manager.get_active():
-                # Update active incident
-                incident_manager.update_peak(risk_level, risk_score)
-
-                if action and action["action"] == "scale_up":
-                    incident_manager.add_phase("SCALING", action["message"])
-                elif worker_pool.load_shedding_active:
-                    incident_manager.add_phase("SHEDDING",
-                        f"Load shedding active — pool at {worker_pool.utilization*100:.0f}%")
-
-                # Check for recovery (2 consecutive LOW cycles)
-                if risk_level == "LOW":
-                    consecutive_low += 1
-                    if consecutive_low >= 2:
-                        resolved = incident_manager.close_incident()
-                        if resolved:
-                            print(f"  <<< INCIDENT RESOLVED in {resolved['duration_seconds']}s")
+                    if result["anomaly"] and active is None:
+                        trigger = " | ".join(result["reasons"])
+                        await repo.open_incident(session, trigger=trigger,
+                                                 risk_level=risk_level,
+                                                 risk_score=risk_score)
+                        log.warning("incident_opened", level=risk_level,
+                                    score=risk_score, trigger=trigger)
                         consecutive_low = 0
-                else:
-                    consecutive_low = 0
-            else:
-                consecutive_low = 0
+                    elif active is not None:
+                        await repo.update_peak(session, active, risk_level, risk_score)
 
-            # 7. Push all state to API
-            push_status_update(
-                model_status=detector.get_status(),
-                predictions=predictions,
-                scaler_status=scaler.get_status(),
-                risk_score=risk_score,
-                metrics={"cpu": cpu, "memory": memory, "latency": latency},
-                pool_status=worker_pool.get_status(),
-                incident_active=incident_manager.get_active()
-            )
+                        if action and action["action"] == "scale_up":
+                            await repo.add_phase(session, active, "SCALING",
+                                                 action["message"])
+                        elif worker_pool.load_shedding_active:
+                            await repo.add_phase(
+                                session, active, "SHEDDING",
+                                f"Load shedding active — pool at "
+                                f"{worker_pool.utilization * 100:.0f}%")
 
-            # 8. Send WebSocket alert if anomaly detected
-            if result["anomaly"]:
-                payload = {
-                    "type": "alert",
-                    "time": time.strftime("%H:%M:%S"),
-                    "risk_level": result["risk_level"],
-                    "risk_score": result["risk_score"],
-                    "metrics": {"cpu": cpu, "memory": memory, "latency": latency},
-                    "message": " | ".join(result["reasons"]),
-                    "models": result["models"],
-                    "load_shedding": worker_pool.load_shedding_active,
-                    "simulated": is_simulated
-                }
-                print(f"  ANOMALY [{result['risk_level']}] Score: {result['risk_score']} — {payload['message']}")
+                        if risk_level == "LOW":
+                            consecutive_low += 1
+                            if consecutive_low >= 2:
+                                resolved = await repo.close_incident(session, active)
+                                log.info("incident_resolved", id=resolved.id,
+                                         duration=resolved.duration_seconds)
+                                consecutive_low = 0
+                        else:
+                            consecutive_low = 0
+                    else:
+                        consecutive_low = 0
 
-                try:
-                    async with websockets.connect(WEBSOCKET_URL) as ws:
-                        await ws.send(json.dumps(payload))
-                except Exception as e:
-                    print(f"  WebSocket alert send failed: {e}")
+                    if action:
+                        await repo.record_action(session, action)
 
-            # 9. Send automation action if triggered
-            if action and action["action"] not in ("cooldown",):
-                action_payload = {
-                    "type": "action",
-                    "time": time.strftime("%H:%M:%S"),
-                    "pool_workers": worker_pool.current_workers,
-                    "pool_utilization": f"{worker_pool.utilization*100:.0f}%",
-                    **action
-                }
-                print(f"  ACTION: {action['message']} | Pool: {worker_pool.current_workers} workers")
+                    if cycle_count % 50 == 0:
+                        await repo.prune_samples(session,
+                                                 settings.metric_retention_rows)
 
-                try:
-                    async with websockets.connect(WEBSOCKET_URL) as ws:
-                        await ws.send(json.dumps(action_payload))
-                except Exception as e:
-                    print(f"  WebSocket action send failed: {e}")
+                # ── Report state ───────────────────────────────────────────
+                await push_status(client, {
+                    "model_status": detector.get_status(),
+                    "predictions": predictions,
+                    "scaler_status": scaler.get_status(),
+                    "risk_score": risk_score,
+                    "latest_metrics": {"cpu": cpu, "memory": memory,
+                                       "latency": latency},
+                    "pool_status": worker_pool.get_status(),
+                })
 
-            cycle_count += 1
+                # ── Publish alert / action ─────────────────────────────────
+                if result["anomaly"]:
+                    await publish_event(client, {
+                        "type": "alert",
+                        "time": time.strftime("%H:%M:%S"),
+                        "risk_level": result["risk_level"],
+                        "risk_score": result["risk_score"],
+                        "metrics": {"cpu": cpu, "memory": memory, "latency": latency},
+                        "message": " | ".join(result["reasons"]),
+                        "models": result["models"],
+                        "load_shedding": worker_pool.load_shedding_active,
+                        "simulated": is_simulated,
+                    })
 
-        except Exception as e:
-            print(f"Ingestion error: {e}")
+                if action and action["action"] != "cooldown":
+                    await publish_event(client, {
+                        "type": "action",
+                        "time": time.strftime("%H:%M:%S"),
+                        "pool_workers": worker_pool.current_workers,
+                        "pool_utilization": f"{worker_pool.utilization * 100:.0f}%",
+                        **action,
+                    })
 
-        await asyncio.sleep(SCRAPER_INTERVAL)
+                cycle_count += 1
+
+            except Exception:
+                log.exception("ingestion_cycle_failed", cycle=cycle_count)
+
+            await asyncio.sleep(settings.scraper_interval)
+
+
+async def main():
+    await init_db()
+    log.info("scraper_started", prometheus=settings.prometheus_url,
+             api=settings.api_url, simulation=settings.simulation_mode,
+             interval=settings.scraper_interval)
+    await asyncio.sleep(3)  # let the API come up
+    await analyze_and_alert()
 
 
 if __name__ == "__main__":
-    print("Starting Weltrix AI — Metrics Ingestion & Self-Healing Engine...")
-    print(f"  Prometheus: {PROMETHEUS_URL}")
-    print(f"  WebSocket:  {WEBSOCKET_URL}")
-    print(f"  API:        {API_URL}")
-    print(f"  Simulation: {'ON' if SIMULATION_MODE else 'OFF'}")
-    print(f"  Interval:   {SCRAPER_INTERVAL}s")
-    time.sleep(3)  # Give other services time to start
-    asyncio.run(analyze_and_alert())
+    asyncio.run(main())

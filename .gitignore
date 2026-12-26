@@ -1,0 +1,47 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Node / frontend ─────────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# ── Environment ─────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── ML artifacts ────────────────────────────────────────
+*.joblib
+*.pkl
+models/
+
+# ── Editors / OS ────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# ── Logs ────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Harness ─────────────────────────────────────────────
+harness/runs/
+
+# ── Local databases ─────────────────────────────────────
+*.db
+*.sqlite3
