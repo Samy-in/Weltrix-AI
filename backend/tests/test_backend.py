@@ -330,6 +330,14 @@ t("/ws/metrics/stream", "/ws/metrics/stream" in routes)
 t("/simulate-load", "/simulate-load" in routes)
 t("/simulate-error", "/simulate-error" in routes)
 t("/api/internal/update-status", "/api/internal/update-status" in routes)
+t("/api/forecasts/accuracy", "/api/forecasts/accuracy" in routes)
+
+# ═══ Forecast accuracy helpers ═══
+print("\n=== Forecast accuracy ===")
+from core.repository import pct_error
+t("pct_error basic", pct_error(50.0, 40.0, "cpu") == 25.0)
+t("pct_error latency floor",
+  pct_error(0.05, 0.01, "latency") == round(0.04 / 0.01 * 100.0, 3))
 
 # ═══ Results ═══
 print(f"\n{'=' * 40}")

@@ -212,9 +212,15 @@ async def analyze_and_alert():
                     if action:
                         await repo.record_action(session, action)
 
+                    # Persist forecast points + resolve matured ones each
+                    # cycle so accuracy (MAPE) can be computed later.
+                    await repo.record_forecasts(session, predictions)
+                    await repo.resolve_forecasts(session)
+
                     if cycle_count % 50 == 0:
                         await repo.prune_samples(session,
                                                  settings.metric_retention_rows)
+                        await repo.prune_forecasts(session)
 
                 # ── Report state ───────────────────────────────────────────
                 await push_status(client, {

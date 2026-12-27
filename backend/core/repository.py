@@ -1,14 +1,14 @@
 """Data access. Keeps SQLAlchemy out of the API handlers and the scraper loop."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from core.models import (EngineState, Incident, IncidentPhase, MetricSample,
-                         ScalingAction)
+from core.models import (EngineState, ForecastPoint, Incident, IncidentPhase,
+                          MetricSample, ScalingAction)
 
 
 # ── Engine state (replaces the API's module globals) ──────────────────────
@@ -154,3 +154,129 @@ async def recent_actions(session: AsyncSession, limit: int = 10) -> list[Scaling
         select(ScalingAction).order_by(desc(ScalingAction.occurred_at)).limit(limit)
     )
     return list(result.scalars().all())
+
+
+# ── Forecasts (persistence -> measurable MAPE) ─────────────────────────────
+
+FORECAST_METRICS = ("cpu", "memory", "latency")
+# MAPE denominators: avoid explosion when the actual value is near zero
+# (latency idles around 0.01-0.05s on the victim).
+PCT_ERROR_FLOOR = {"cpu": 1.0, "memory": 1.0, "latency": 0.01}
+
+
+def pct_error(predicted: float, actual: float, metric: str) -> float:
+    """Absolute percentage error with a per-metric denominator floor."""
+    denom = max(abs(actual), PCT_ERROR_FLOOR.get(metric, 1.0))
+    return round(abs(predicted - actual) / denom * 100.0, 3)
+
+
+async def record_forecasts(session: AsyncSession, predictions: dict,
+                           interval_seconds: float = 5.0) -> int:
+    """Persist one forecast snapshot: one row per (step, metric)."""
+    points = predictions.get("predictions") or []
+    if not points:
+        return 0
+    now = datetime.now(timezone.utc)
+    for point in points:
+        step = point.get("step")
+        target = now + timedelta(seconds=interval_seconds * step)
+        for metric in FORECAST_METRICS:
+            pred = point.get(metric) or {}
+            session.add(ForecastPoint(
+                metric=metric, step=step,
+                predicted=pred.get("value", 0.0), target_at=target,
+            ))
+    return len(points) * len(FORECAST_METRICS)
+
+
+async def resolve_forecasts(session: AsyncSession, tolerance: float = 5.0) -> int:
+    """Match pending forecast points to the sample nearest their target time.
+
+    Called every scrape tick; only points whose target has passed are touched.
+    Points whose window was missed entirely (stack paused) stay unresolved
+    rather than being scored against the wrong sample.
+    """
+    now = datetime.now(timezone.utc)
+    pending = await session.execute(
+        select(ForecastPoint)
+        .where(ForecastPoint.actual.is_(None),
+               ForecastPoint.target_at <= now + timedelta(seconds=1))
+        .order_by(ForecastPoint.target_at).limit(200)
+    )
+    rows = list(pending.scalars().all())
+    if not rows:
+        return 0
+
+    samples = await recent_samples(session, limit=40)
+    if not samples:
+        return 0
+
+    resolved = 0
+    for row in rows:
+        target = row.target_at
+        if target.tzinfo is None:
+            target = target.replace(tzinfo=timezone.utc)
+        best = min(samples, key=lambda s: abs(_ts(s.recorded_at) - target))
+        if abs(_ts(best.recorded_at) - target).total_seconds() > tolerance:
+            continue
+        actual = getattr(best, row.metric)
+        row.actual = actual
+        row.abs_pct_error = pct_error(row.predicted, actual, row.metric)
+        resolved += 1
+    return resolved
+
+
+def _ts(value: datetime) -> datetime:
+    """SQLite/Postgres sometimes hand back naive datetimes; normalize."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+async def forecast_accuracy(session: AsyncSession,
+                            limit: int = 1500) -> dict:
+    """MAPE per (metric, step) over the most recent resolved points."""
+    result = await session.execute(
+        select(ForecastPoint)
+        .where(ForecastPoint.abs_pct_error.is_not(None))
+        .order_by(desc(ForecastPoint.id)).limit(limit)
+    )
+    rows = list(result.scalars().all())
+
+    buckets: dict[tuple[str, int], list[float]] = {}
+    for row in rows:
+        buckets.setdefault((row.metric, row.step), []).append(row.abs_pct_error)
+
+    out: dict = {"resolved_points": len(rows), "metrics": {}}
+    for metric in FORECAST_METRICS:
+        steps = {}
+        for step in sorted({s for (m, s) in buckets if m == metric}):
+            errs = buckets[(metric, step)]
+            steps[str(step)] = {
+                "mape": round(sum(errs) / len(errs), 2),
+                "n": len(errs),
+            }
+        if steps:
+            all_errs = [e for (m, _), es in buckets.items() if m == metric
+                        for e in es]
+            steps["overall"] = {
+                "mape": round(sum(all_errs) / len(all_errs), 2),
+                "n": len(all_errs),
+            }
+        out["metrics"][metric] = steps
+    return out
+
+
+async def prune_forecasts(session: AsyncSession, keep: int = 2000) -> int:
+    """Bound the table the same way metric_samples is bounded."""
+    total = await session.scalar(select(func.count(ForecastPoint.id))) or 0
+    if total <= keep:
+        return 0
+    cutoff = await session.scalar(
+        select(ForecastPoint.id).order_by(desc(ForecastPoint.id))
+        .offset(keep).limit(1)
+    )
+    if cutoff is None:
+        return 0
+    await session.execute(delete(ForecastPoint).where(ForecastPoint.id <= cutoff))
+    return total - keep

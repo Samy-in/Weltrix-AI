@@ -93,5 +93,57 @@ def test_api_routes_registered():
         "/api/metrics/history",
         "/api/internal/events",
         "/ws/alerts",
+        "/api/forecasts/accuracy",
     ):
         assert expected in paths, f"missing route {expected}"
+
+
+def test_pct_error_uses_per_metric_floor():
+    from core.repository import pct_error
+
+    # Normal case: simple absolute percentage error.
+    assert pct_error(50.0, 40.0, "cpu") == 25.0
+    # Latency idles near zero — the 0.01 floor keeps MAPE bounded
+    # instead of exploding on division by ~0.
+    assert pct_error(0.05, 0.0, "latency") == 500.0
+    assert pct_error(0.05, 0.01, "latency") == 400.0
+    # Memory/cpu floor out at 1.0 unit.
+    assert pct_error(52.0, 0.0, "memory") == 5200.0
+
+
+def test_forecast_accuracy_buckets_by_metric_and_step():
+    import asyncio
+
+    from core import repository as repo
+    from core.models import ForecastPoint
+
+    def _row(metric, step, err):
+        p = ForecastPoint(metric=metric, step=step, predicted=1.0)
+        p.abs_pct_error = err
+        return p
+
+    rows = [
+        _row("cpu", 1, 10.0), _row("cpu", 1, 20.0), _row("cpu", 2, 30.0),
+        _row("latency", 1, 5.0),
+    ]
+
+    class _Result:
+        def scalars(self):
+            return self
+
+        def all(self):
+            return rows
+
+    class _Session:
+        async def execute(self, _query):
+            return _Result()
+
+    out = asyncio.run(repo.forecast_accuracy(_Session()))
+    assert out["resolved_points"] == 4
+    cpu = out["metrics"]["cpu"]
+    assert cpu["1"] == {"mape": 15.0, "n": 2}
+    assert cpu["2"] == {"mape": 30.0, "n": 1}
+    assert cpu["overall"] == {"mape": 20.0, "n": 3}
+    assert out["metrics"]["latency"]["1"] == {"mape": 5.0, "n": 1}
+    # A metric with no resolved points reports an empty bucket, not a crash.
+    assert out["metrics"]["memory"] == {}

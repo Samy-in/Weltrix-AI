@@ -188,6 +188,7 @@ npm install && npm run dev
 | `/api/predictions` | `GET` | ML forecast with confidence bands |
 | `/api/model/status` | `GET` | Detector state + confidence + data points |
 | `/api/scaler/status` | `GET` | Auto-scaler replicas + cooldown info |
+| `/api/forecasts/accuracy` | `GET` | Forecast MAPE per metric & horizon step |
 | `/simulate-load` | `GET` | 🧪 Trigger CPU/latency spike |
 | `/simulate-error` | `GET` | 🧪 Trigger error rate anomaly |
 
@@ -227,6 +228,10 @@ curl http://localhost:8000/api/model/status | python -m json.tool
 
 # Get predictions with confidence bands
 curl http://localhost:8000/api/predictions | python -m json.tool
+
+# Forecast accuracy — MAPE of persisted forecasts vs observed samples,
+# per metric and horizon step (filled by the scraper every 5s cycle)
+curl http://localhost:8000/api/forecasts/accuracy | python -m json.tool
 ```
 
 </details>
@@ -322,7 +327,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (78 checks covering all ML models, scaler seams, scraper, and API routes):
+Run the backend test suite (81 checks covering all ML models, scaler seams, scraper, and API routes):
 
 ```bash
 cd backend
@@ -343,9 +348,10 @@ pytest tests -v
 === AutoScaler ===          ✓ 6 tests
 === AutoScaler seams ===    ✓ 29 tests
 === Scraper ===             ✓ 2 tests
-=== API Routes ===          ✓ 13 tests
+=== API Routes ===          ✓ 14 tests
+=== Forecast accuracy ===   ✓ 2 tests
 ────────────────────────────────────────
-RESULTS: 78 passed, 0 failed
+RESULTS: 81 passed, 0 failed
 ```
 
 <br/>

@@ -111,6 +111,27 @@ class ScalingAction(Base):
         }
 
 
+class ForecastPoint(Base):
+    """One predicted value, resolved against the sample that actually landed.
+
+    Written by the scraper each tick (5 rows per metric per forecast), then
+    resolved once the target sample arrives so forecast quality (MAPE) can
+    be measured instead of just displayed.
+    """
+    __tablename__ = "forecast_points"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
+                                                default=utcnow, index=True)
+    target_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
+                                                default=utcnow, index=True)
+    metric: Mapped[str] = mapped_column(String(16))
+    step: Mapped[int] = mapped_column(Integer)
+    predicted: Mapped[float] = mapped_column(Float)
+    actual: Mapped[float | None] = mapped_column(Float, nullable=True)
+    abs_pct_error: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
 class EngineState(Base):
     """Small key/value slots replacing the API's module globals.
 

@@ -323,6 +323,12 @@ async def get_scaler_status(session: AsyncSession = Depends(get_session)):
     return state
 
 
+@app.get("/api/forecasts/accuracy")
+async def get_forecast_accuracy(session: AsyncSession = Depends(get_session)):
+    """MAPE of persisted forecast points vs observed samples, by metric+step."""
+    return await repo.forecast_accuracy(session)
+
+
 @app.get("/api/metrics/history")
 async def get_metrics_history(limit: int = 60,
                               session: AsyncSession = Depends(get_session)):
