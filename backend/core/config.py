@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     requests_per_worker: int = 50
     pool_tick_seconds: float = 2.0
 
+    # ── Kubernetes executor (Phase 3B) ─────────────────────────────────────
+    # Empty => the AutoScaler drives the in-process WorkerPool (compose stack).
+    # Set k8s_deployment_name and the scaler's execution target becomes a real
+    # Deployment, patched through the official Kubernetes client. The in-process
+    # pool keeps its load-shedding duties either way.
+    k8s_deployment_name: str = ""
+    k8s_deployment_namespace: str = "default"
+    k8s_kubeconfig: str = ""
+
     # ── API ────────────────────────────────────────────────────────────────
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
     # Shared secret the scraper presents on /api/internal/*. Empty disables the

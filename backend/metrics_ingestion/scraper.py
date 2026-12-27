@@ -36,7 +36,22 @@ worker_pool = WorkerPool(min_workers=settings.worker_pool_min,
 incident_manager = IncidentManager()
 detector = AnomalyDetector()
 predictor = MetricsPredictor()
-scaler = AutoScaler(worker_pool=worker_pool)
+
+# Phase 3B, Path A: with K8S_DEPLOYMENT_NAME set, the AutoScaler's execution
+# target is a real Deployment in a cluster; otherwise the in-process pool.
+# The WorkerPool is constructed either way — it still owns load shedding and
+# pool_status reporting.
+if settings.k8s_deployment_name:
+    from automation.k8s_actuator import K8sActuator
+
+    _k8s_actuator = K8sActuator(
+        settings.k8s_deployment_name,
+        namespace=settings.k8s_deployment_namespace,
+        kubeconfig=settings.k8s_kubeconfig,
+    )
+    scaler = AutoScaler(worker_pool=_k8s_actuator)
+else:
+    scaler = AutoScaler(worker_pool=worker_pool)
 
 _headers = ({"X-Weltrix-Token": settings.internal_token}
             if settings.internal_token else {})

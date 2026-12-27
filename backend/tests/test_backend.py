@@ -339,6 +339,48 @@ t("pct_error basic", pct_error(50.0, 40.0, "cpu") == 25.0)
 t("pct_error latency floor",
   pct_error(0.05, 0.01, "latency") == round(0.04 / 0.01 * 100.0, 3))
 
+# ═══ K8s actuator (Phase 3B) ═══
+print("\n=== K8s actuator ===")
+from types import SimpleNamespace as _NS
+from automation.k8s_actuator import K8sActuator
+from automation.scaler import AutoScaler as _AS
+
+
+class _FakeDep:
+    def __init__(self, replicas):
+        self.spec = _NS(replicas=replicas)
+
+
+class _FakeApps:
+    def __init__(self, replicas=2):
+        self.deployment = _FakeDep(replicas)
+        self.patches = []
+
+    def read_namespaced_deployment(self, name, namespace):
+        return self.deployment
+
+    def patch_namespaced_deployment(self, name, namespace, body):
+        self.patches.append(body["spec"]["replicas"])
+        self.deployment.spec.replicas = body["spec"]["replicas"]
+
+
+_fake_apps = _FakeApps(replicas=2)
+_k8s_scaler = _AS(worker_pool=K8sActuator("weltrix-target", "weltrix",
+                                          apps=_fake_apps))
+_k8s_scaler.evaluate({"risk_level": "CRITICAL", "reasons": ["forest"]})
+t("CRITICAL patches Deployment +2",
+  _fake_apps.patches == [4] and _fake_apps.deployment.spec.replicas == 4)
+_k8s_scaler.cooldown_until = 0
+for _ in range(3):
+    _k8s_scaler.evaluate({"risk_level": "LOW", "reasons": []})
+t("LOW x3 patches Deployment -1", _fake_apps.deployment.spec.replicas == 3)
+_zero_apps = _FakeApps(replicas=2)
+_zero_actuator = K8sActuator("weltrix-target", "weltrix", apps=_zero_apps)
+_zero_actuator.scale_down(5)
+_zero_actuator.scale_down(5)
+t("scale_down floors at 1, never 0",
+  _zero_apps.deployment.spec.replicas == 1)
+
 # ═══ Results ═══
 print(f"\n{'=' * 40}")
 print(f"  RESULTS: {PASS} passed, {FAIL} failed")

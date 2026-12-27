@@ -42,6 +42,8 @@ logs/
 # ── Harness ─────────────────────────────────────────────
 harness/runs/
 
+infra/docker/kubeconfig-kind.yaml
+
 # ── Local databases ─────────────────────────────────────
 *.db
 *.sqlite3

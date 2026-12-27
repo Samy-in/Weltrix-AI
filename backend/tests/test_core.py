@@ -3,6 +3,7 @@ standalone script (``tests/test_backend.py``); these tests pin the core
 seams — detector ensemble, scaler decide/shield/execute, API routes."""
 import random
 import time
+from types import SimpleNamespace
 
 from automation.scaler import AutoScaler, Intent
 from ml_engine.anomaly_detector import AnomalyDetector
@@ -17,6 +18,27 @@ class _RecordingPool:
 
     def scale_down(self, n):
         self.calls.append(("down", n))
+
+
+class _FakeDeployment:
+    def __init__(self, replicas):
+        self.spec = SimpleNamespace(replicas=replicas)
+
+
+class _FakeApps:
+    """Stands in for kubernetes.client.AppsV1Api without the package."""
+
+    def __init__(self, replicas=2):
+        self.deployment = _FakeDeployment(replicas)
+        self.patches = []
+
+    def read_namespaced_deployment(self, name, namespace):
+        assert (name, namespace) == ("weltrix-target", "weltrix")
+        return self.deployment
+
+    def patch_namespaced_deployment(self, name, namespace, body):
+        self.patches.append((name, namespace, body["spec"]["replicas"]))
+        self.deployment.spec.replicas = body["spec"]["replicas"]
 
 
 def test_detector_flags_spike_after_training():
@@ -147,3 +169,39 @@ def test_forecast_accuracy_buckets_by_metric_and_step():
     assert out["metrics"]["latency"]["1"] == {"mape": 5.0, "n": 1}
     # A metric with no resolved points reports an empty bucket, not a crash.
     assert out["metrics"]["memory"] == {}
+
+
+def test_k8s_actuator_drives_real_deployment():
+    from automation.k8s_actuator import K8sActuator
+
+    apps = _FakeApps(replicas=2)
+    s = AutoScaler(worker_pool=K8sActuator(
+        "weltrix-target", "weltrix", apps=apps))
+
+    # CRITICAL → +2 pods on the Deployment (not just in the scaler's head).
+    s.evaluate({"risk_level": "CRITICAL", "reasons": ["forest"]})
+    assert apps.patches == [("weltrix-target", "weltrix", 4)]
+    assert apps.deployment.spec.replicas == 4
+
+    # Three LOW cycles after cooldown → scale back down on the cluster.
+    s.cooldown_until = 0
+    for _ in range(3):
+        s.evaluate({"risk_level": "LOW", "reasons": []})
+    assert apps.deployment.spec.replicas == 3
+    assert s.current_replicas == 3
+
+
+def test_k8s_actuator_never_parks_deployment_at_zero():
+    from automation.k8s_actuator import K8sActuator
+
+    apps = _FakeApps(replicas=2)
+    actuator = K8sActuator("weltrix-target", "weltrix", apps=apps)
+    actuator.scale_down(5)  # absurd delta — must floor at 1, not 0
+    assert apps.deployment.spec.replicas == 1
+    actuator.scale_down(5)  # already at the floor
+    assert apps.deployment.spec.replicas == 1
+    actuator.scale_up(1)
+    assert apps.deployment.spec.replicas == 2
+    status = actuator.get_status()
+    assert status["executor"] == "kubernetes"
+    assert status["current_replicas"] == 2

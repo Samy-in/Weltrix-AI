@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weltrix
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weltrix-target
+  namespace: weltrix
+  labels:
+    app: weltrix-target
+    weltrix.io/role: scaling-target
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: weltrix-target
+  template:
+    metadata:
+      labels:
+        app: weltrix-target
+        weltrix.io/role: scaling-target
+    spec:
+      containers:
+        - name: victim
+          image: docker-victim:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8100
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8100
+            initialDelaySeconds: 2
+            periodSeconds: 5

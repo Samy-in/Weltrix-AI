@@ -23,3 +23,8 @@ asyncpg==0.32.0
 redis==8.1.0
 pydantic-settings==2.16.2
 structlog==26.1.0
+
+# Kubernetes executor (Phase 3B) — imported lazily; only needed when
+# K8S_DEPLOYMENT_NAME is set. Do not add to the api image: it has no
+# scaling duties.
+kubernetes==33.1.0

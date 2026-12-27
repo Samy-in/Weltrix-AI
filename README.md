@@ -62,6 +62,7 @@ Weltrix AI is an **intelligent operations platform** that monitors infrastructur
 - **Cooldown Logic**: Prevents thrashing with configurable quiet periods
 - **Health Checks**: Triggered on MEDIUM risk for proactive validation
 - **Decision Audit Trail**: Every action logged with reasoning
+- **Kubernetes-native**: scaler can drive a kind/k8s Deployment instead of the local worker pool (see [Kubernetes Actuator](#-kubernetes-actuator-phase-3b))
 
 </td>
 <td width="50%">
@@ -327,7 +328,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (81 checks covering all ML models, scaler seams, scraper, and API routes):
+Run the backend test suite (84 checks covering all ML models, scaler seams, scraper, API routes, and the k8s actuator):
 
 ```bash
 cd backend
@@ -350,9 +351,38 @@ pytest tests -v
 === Scraper ===             ✓ 2 tests
 === API Routes ===          ✓ 14 tests
 === Forecast accuracy ===   ✓ 2 tests
+=== K8s actuator ===        ✓ 3 tests
 ────────────────────────────────────────
-RESULTS: 81 passed, 0 failed
+RESULTS: 84 passed, 0 failed
 ```
+
+<br/>
+
+## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Kubernetes Actuator (Phase 3B)
+
+The scaler's execution target is pluggable. By default it scales the in-process
+`WorkerPool`; set `K8S_DEPLOYMENT_NAME` and it patches `spec.replicas` of a real
+Kubernetes **Deployment** instead (read-then-patch via the `kubernetes` client,
+`scale_down` never parks the Deployment below 1 replica).
+
+```text
+signal path (unchanged):  victim → scraper → detector → AutoScaler
+execution path (Path A):  AutoScaler → K8sActuator → kind Deployment replicas
+```
+
+Wiring (kind cluster named `weltrix`, target Deployment `weltrix-target`):
+
+```bash
+kubectl apply -f infra/k8s/target-deployment.yaml        # namespace weltrix, 2 replicas
+kind load docker-image docker-victim:latest --name weltrix
+docker compose -f infra/docker/docker-compose.yml \
+                -f infra/docker/docker-compose.k8s.yml up -d --build scraper
+```
+
+The override compose attaches the scraper to the kind network and mounts a
+kubeconfig (gitignored, regenerate it if the cluster is recreated). Verified
+live: traffic-spike fault → replicas 2→3 in ~5s of detection, back to 2 after
+settle; scraper logs `k8s_deployment_patched`; 0 false positives.
 
 <br/>
 
@@ -362,8 +392,10 @@ RESULTS: 81 passed, 0 failed
 - [x] Real-time WebSocket streaming
 - [x] Predictive forecasting with confidence bands
 - [x] Automated scaling decisions
+- [x] Kubernetes actuator (scaler drives Deployment replicas; kind-verified)
+- [x] Forecast accuracy tracking (persisted MAPE per metric + horizon)
 - [x] React dashboard with live visualization
-- [ ] Kubernetes integration (HPA triggers)
+- [ ] Alembic schema migrations
 - [ ] Slack/PagerDuty alert integrations
 - [ ] Historical anomaly replay & analysis
 - [ ] Multi-tenant support

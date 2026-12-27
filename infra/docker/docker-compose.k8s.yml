@@ -1,0 +1,30 @@
+# Phase 3B (Path A) override: point the AutoScaler's execution target at a
+# real Deployment in the kind cluster.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.k8s.yml up -d --build scraper
+#
+# Prerequisites (see infra/k8s/README or vault notes):
+#   1. kind cluster running:  kind create cluster --name weltrix
+#   2. target deployed:       kubectl apply -f ../k8s/target-deployment.yaml
+#   3. kubeconfig bridge:     infra/docker/kubeconfig-kind.yaml — a copy of the
+#      kind-weltrix kubeconfig with the server rewritten to the node's docker
+#      IP (https://<node-ip>:6443). The scraper container joins the "kind"
+#      network so that address is reachable, and the API cert's IP SAN matches,
+#      so certificate verification stays ON. The file holds client keys: it is
+#      gitignored and must never be committed.
+services:
+  scraper:
+    environment:
+      - K8S_DEPLOYMENT_NAME=weltrix-target
+      - K8S_DEPLOYMENT_NAMESPACE=weltrix
+      - K8S_KUBECONFIG=/kube/kubeconfig
+    volumes:
+      - ./kubeconfig-kind.yaml:/kube/kubeconfig:ro
+    networks:
+      - default
+      - kind
+
+networks:
+  kind:
+    external: true
