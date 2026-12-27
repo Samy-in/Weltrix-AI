@@ -12,7 +12,6 @@ import asyncio
 import json
 import math
 import random
-import sys
 import time
 from pathlib import Path
 
@@ -99,7 +98,9 @@ class Run:
         while (t := time.perf_counter() - t0) < stop:
             r = self.rate(t)
             b = self.sec.setdefault(int(t), [0, 0, 0, 0, 0, 0.0])
-            b[0] += r; b[1] += 1; b[2] += 1
+            b[0] += r
+            b[1] += 1
+            b[2] += 1
             # pace on schedule (nxt), not "sleep 1/r after finishing", so slow responses don't lower offered load
             nxt += 1 / r
             if sem.locked():
@@ -108,7 +109,8 @@ class Run:
                 await sem.acquire()
                 task = asyncio.create_task(self.one(b))
                 task.add_done_callback(lambda _t: sem.release())
-                tasks.add(task); task.add_done_callback(tasks.discard)
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
             await asyncio.sleep(max(0, nxt - (time.perf_counter() - t0)))
         await asyncio.gather(*tasks)
 
@@ -166,7 +168,8 @@ def selfcheck():
     validate(base)
     bad = {**base, "faults": [{"name": "a", "start": 10, "end": 20, "rps": 20, "victim": {"cpu_duty": .5}}]}
     try:
-        validate(bad); raise SystemExit("should reject rps+cpu_duty")
+        validate(bad)
+        raise SystemExit("should reject rps+cpu_duty")
     except ValueError:
         pass
     assert [e["rps"] for e in build_events(base)] == [20, 5]

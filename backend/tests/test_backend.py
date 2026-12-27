@@ -116,6 +116,33 @@ hit, score = d6.detect_isolation_forest_anomaly(50, 50, 0.5)
 t("Forest pipeline scales at predict time",
   hasattr(d6.model[0], "mean_") and 0.0 <= score <= 1.0, f"{score}")
 
+# Slow memory leak: ~+1.0 point/sample (1MB/s against the victim's 512MB
+# budget at a 5s scrape) stays inside every point model's deadband and peaked
+# at risk 27.9 on the measured leak run — the trend model exists for this.
+rnd10 = random.Random(10)
+d10 = AnomalyDetector()
+for i in range(15):
+    d10.evaluate(30, 50 + rnd10.uniform(-0.5, 0.5), 0.1)
+leak = [d10.evaluate(30, 50 + i * 1.0, 0.1) for i in range(1, 14)]
+t("Leak trend flagged", leak[-1]["models"]["trend"] and leak[-1]["anomaly"],
+  f"{leak[-1]['risk_score']} {leak[-1]['reasons']}")
+
+# The null run's warmup ramp (~+0.3/sample, request cache filling) must NOT
+# trip the trend gate, or every cold start becomes an incident.
+rnd11 = random.Random(11)
+d11 = AnomalyDetector()
+for i in range(15):
+    d11.evaluate(30, 50 + rnd11.uniform(-0.5, 0.5), 0.1)
+warm = [d11.evaluate(30, 50 + i * 0.3 + rnd11.uniform(-0.2, 0.2), 0.1) for i in range(1, 14)]
+t("Warmup ramp not flagged", not any(r["models"]["trend"] for r in warm))
+
+# A step is not a trend: one big jump has a single positive delta — that is
+# the spike model's job, and riding the trend line would double-count it.
+d12 = AnomalyDetector()
+for i in range(15):
+    d12.evaluate(30, 50, 0.1)
+t("Step is not a trend", not d12.evaluate(30, 88, 0.1)["models"]["trend"])
+
 # ═══ Predictor ═══
 print("\n=== MetricsPredictor ===")
 from ml_engine.predictor import MetricsPredictor

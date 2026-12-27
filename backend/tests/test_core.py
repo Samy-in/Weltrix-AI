@@ -39,6 +39,28 @@ def test_detector_history_is_bounded():
     assert len(d.history) <= 50
 
 
+def test_trend_flags_slow_memory_leak():
+    # ~+1.0 point/sample (1MB/s vs the victim's 512MB budget, 5s scrape):
+    # invisible to the point models, must trip the trend gate.
+    d = AnomalyDetector()
+    for _ in range(15):
+        d.evaluate(30, 50, 0.1)
+    ramp = [d.evaluate(30, 50 + i, 0.1) for i in range(1, 14)]
+    assert ramp[-1]["models"]["trend"]
+    assert ramp[-1]["anomaly"]
+
+
+def test_trend_ignores_warmup_ramp_and_steps():
+    d = AnomalyDetector()
+    for _ in range(15):
+        d.evaluate(30, 50, 0.1)
+    # Cold-start cache warmup: ~+0.3/sample — under the slope gate.
+    warm = [d.evaluate(30, 50 + i * 0.3, 0.1) for i in range(1, 14)]
+    assert not any(r["models"]["trend"] for r in warm)
+    # A step jump is a spike, not a trend (one positive delta).
+    assert not d.evaluate(30, 88, 0.1)["models"]["trend"]
+
+
 def test_shield_blocks_unsafe_intents():
     s = AutoScaler()
     assert s.shield(Intent("scale_up", 2, 3)).allowed

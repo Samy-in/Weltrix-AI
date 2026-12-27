@@ -7,7 +7,6 @@ Reads only the public API. Ground truth is the run record's faults[].start_ts/en
 """
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import httpx

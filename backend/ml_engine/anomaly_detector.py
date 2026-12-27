@@ -212,11 +212,63 @@ class AnomalyDetector:
 
         return len(reasons) > 0, reasons
 
+    # ─── Model 4: Slow-Drift Trend Detection (memory) ──────────────────────
+
+    # Measured on this stack (5s scrape, memory as % of the victim's 512MB
+    # budget): a 1MB/s leak fault ramps ~+1.0 point/sample near-perfectly
+    # linearly, while the null run's warmup (request cache filling) ramps
+    # ~+0.3 and flattens. Every sample of the leak sits only ~1 point over
+    # the trailing mean — inside the 2-point memory deadband — so the point
+    # models above peaked at risk 27.9 and never crossed the 30-point
+    # incident line (2026-12-27 null/leak suite). A slope test separates the
+    # two by ~2x on both sides.
+    TREND_WINDOW = 12       # samples (~60s at the 5s scrape interval)
+    TREND_SLOPE_MIN = 0.5   # points/sample (>2.5MB/s against the 512MB budget)
+    TREND_R2_MIN = 0.8      # a straight ramp, not noise that happens to trend
+
+    def detect_trend(self):
+        """Flag a sustained monotonic memory ramp (slow leak / drift).
+
+        Memory only: cpu and latency faults arrive as steps or fast ramps the
+        z-score and spike models already catch (the latency deadband is 0 for
+        exactly that reason); trend signals there would only widen the
+        false-positive surface.
+        """
+        if len(self.history) < self.TREND_WINDOW:
+            return False, []
+
+        window = self.history[-self.TREND_WINDOW:]
+        mem = np.array([d["memory"] for d in window], dtype=float)
+        idx = np.arange(len(mem), dtype=float)
+
+        slope = float(np.polyfit(idx, mem, 1)[0])
+        # Linearity: a real leak is a straight line; wandering noise that
+        # averages out to a slope is not. std==0 makes corrcoef NaN — guard.
+        r2 = float(np.corrcoef(idx, mem)[0, 1]) ** 2 if np.std(mem) > 0 else 0.0
+        # A ramp rises sample over sample; a step jump (spike model's job)
+        # has one big delta and quiet deltas around it.
+        positive_deltas = int(np.sum(np.diff(mem) > 0))
+
+        if (slope >= self.TREND_SLOPE_MIN and r2 >= self.TREND_R2_MIN
+                and positive_deltas >= self.TREND_WINDOW - 2):
+            return True, [
+                f"MEMORY trend breach (+{slope:.2f} pts/sample over "
+                f"{self.TREND_WINDOW} samples, R²={r2:.2f})"
+            ]
+        return False, []
+
     # ─── Composite Risk Scoring ────────────────────────────────────────────
 
-    def compute_risk_score(self, zscore_hit, spike_hit, forest_hit, forest_score):
+    def compute_risk_score(self, zscore_hit, spike_hit, forest_hit, forest_score,
+                           trend_hit=False):
         """Weighted composite score 0-100."""
         score = 0.0
+
+        # Sustained drift contributes 30 points: enough on its own to open a
+        # MEDIUM incident for a slow leak no point model can see, without
+        # inflating fast-fault scores (which already reach HIGH/CRITICAL).
+        if trend_hit:
+            score += 30
 
         # Z-score contributes up to 35 points
         if zscore_hit:
@@ -250,13 +302,15 @@ class AnomalyDetector:
         self.add_data_point(cpu, memory, latency)
         self.total_evaluations += 1
 
-        # Run all 3 detection models
+        # Run all 4 detection models
         zscore_hit, zscore_reasons, gross_breach = self.detect_zscore_anomaly()
         spike_hit, spike_reasons = self.detect_spike()
+        trend_hit, trend_reasons = self.detect_trend()
         forest_hit, forest_score = self.detect_isolation_forest_anomaly(cpu, memory, latency)
 
         # Composite scoring
-        risk_score = self.compute_risk_score(zscore_hit, spike_hit, forest_hit, forest_score)
+        risk_score = self.compute_risk_score(zscore_hit, spike_hit, forest_hit,
+                                             forest_score, trend_hit)
         risk_level = self.score_to_level(risk_score)
 
         reasons = []
@@ -264,6 +318,8 @@ class AnomalyDetector:
             reasons.extend(zscore_reasons)
         if spike_reasons:
             reasons.extend(spike_reasons)
+        if trend_reasons:
+            reasons.extend(trend_reasons)
         if forest_hit:
             reasons.append(f"Isolation Forest anomaly (score: {forest_score:.2f})")
 
@@ -294,6 +350,7 @@ class AnomalyDetector:
             "models": {
                 "zscore": zscore_hit,
                 "spike": spike_hit,
+                "trend": trend_hit,
                 "isolation_forest": forest_hit
             }
         }
@@ -313,5 +370,5 @@ class AnomalyDetector:
             "anomaly_rate_percent": round(anomaly_rate, 1),
             "confidence": confidence,
             "last_anomaly_time": self.last_anomaly_time,
-            "models_active": ["Z-Score Adaptive", "Spike Detection", "Isolation Forest"] if self.is_trained else ["Z-Score Adaptive", "Spike Detection"]
+            "models_active": ["Z-Score Adaptive", "Spike Detection", "Trend Detection", "Isolation Forest"] if self.is_trained else ["Z-Score Adaptive", "Spike Detection", "Trend Detection"]
         }

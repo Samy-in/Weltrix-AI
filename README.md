@@ -38,7 +38,7 @@ Weltrix AI is an **intelligent operations platform** that monitors infrastructur
 <td width="50%">
 
 ### 🧠 ML-Powered Detection
-- **3-Model Ensemble**: Adaptive Z-Score + Isolation Forest + Spike Detection
+- **4-Model Ensemble**: Adaptive Z-Score + Isolation Forest + Spike Detection + Memory Trend (slow-leak drift)
 - **Composite Risk Scoring**: 0–100 weighted score across all models
 - **Self-Training**: Models improve as they see more data
 - **Per-Metric Sensitivity**: Custom thresholds for CPU, memory, latency
@@ -260,14 +260,24 @@ anomaly if rate > 0.3 (30% sudden change)
 - Catches **sudden jumps** that averaging-based models miss
 - Works even before Isolation Forest has enough training data
 
+### Model 4: Memory Trend (slow-leak drift)
+
+```
+slope, R² = least-squares fit over the last 12 memory samples
+anomaly if slope ≥ 0.5 pts/sample AND R² ≥ 0.8 AND monotonic rise
+```
+- The point models above are blind to a slow leak: every sample sits only
+  ~1 point over the trailing mean, inside the z-score deadband (measured:
+  a 1MB/s leak peaked at risk 27.9, just under the 30-point incident line)
+- Gates separate a real leak (~+1.0 pt/sample, linear) from cold-start
+  cache warmup (~+0.3 pt/sample) and from step jumps (spike model's job)
+
 ### Composite Risk Score
 
 ```
-risk_score = (zscore_weight × zscore_flag +
-              forest_weight × forest_score +
-              spike_weight  × spike_flag) × 100
+risk_score = 35×zscore_flag + 25×spike_flag + 40×forest_score + 30×trend_flag
 
-Levels:  0-30 → LOW  |  30-55 → MEDIUM  |  55-75 → HIGH  |  75-100 → CRITICAL
+Levels:  0-30 → LOW  |  30-60 → MEDIUM  |  60-80 → HIGH  |  80-100 → CRITICAL
 ```
 
 <br/>
@@ -282,7 +292,7 @@ Weltrix-AI/
 │   │   ├── requirements.txt
 │   │   └── Dockerfile
 │   ├── ml_engine/
-│   │   ├── anomaly_detector.py  # 3-model ensemble detector
+│   │   ├── anomaly_detector.py  # 4-model ensemble detector
 │   │   └── predictor.py         # Exponential smoothing forecaster
 │   ├── automation/
 │   │   └── scaler.py            # Auto-scaling decision engine
@@ -312,7 +322,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (75 checks covering all ML models, scaler seams, scraper, and API routes):
+Run the backend test suite (78 checks covering all ML models, scaler seams, scraper, and API routes):
 
 ```bash
 cd backend
@@ -328,14 +338,14 @@ pytest tests -v
 ```
 
 ```
-=== AnomalyDetector ===     ✓ 19 tests
+=== AnomalyDetector ===     ✓ 22 tests
 === MetricsPredictor ===    ✓ 6 tests
 === AutoScaler ===          ✓ 6 tests
 === AutoScaler seams ===    ✓ 29 tests
 === Scraper ===             ✓ 2 tests
 === API Routes ===          ✓ 13 tests
 ────────────────────────────────────────
-RESULTS: 75 passed, 0 failed
+RESULTS: 78 passed, 0 failed
 ```
 
 <br/>
