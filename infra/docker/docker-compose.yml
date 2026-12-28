@@ -53,6 +53,9 @@ services:
       - INTERNAL_TOKEN=${INTERNAL_TOKEN:-weltrix-dev-internal-token}
     ports:
       - "8000:8000"
+    volumes:
+      # Harness run records, served read-only as permalink reports (/api/reports).
+      - ../../harness/runs:/reports:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
       interval: 3s

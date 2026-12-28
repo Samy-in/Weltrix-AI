@@ -539,3 +539,96 @@ header {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
 }
+
+/* ── App shell: top navigation (4 surfaces + reports) ─────────────────── */
+.app-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 2rem 2rem; }
+
+.topnav {
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: 0.75rem 0; margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border, #2a2a3a);
+}
+.topnav-brand {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-weight: 700; font-size: 1.05rem;
+  color: var(--text-main); text-decoration: none;
+}
+.topnav-tabs { display: flex; gap: 0.25rem; }
+.topnav-tab {
+  padding: 0.4rem 0.9rem; border-radius: 8px;
+  color: var(--text-muted); text-decoration: none; font-size: 0.92rem;
+  border: 1px solid transparent;
+}
+.topnav-tab:hover { color: var(--text-main); }
+.topnav-tab.active {
+  color: var(--accent);
+  background: rgba(94, 106, 210, 0.12);
+  border-color: rgba(94, 106, 210, 0.35);
+}
+
+.live-header { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }
+
+/* ── Generic page scaffolding ─────────────────────────────────────────── */
+.page-pad { max-width: 1100px; margin: 0 auto; text-align: left; }
+.page-title {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 1.15rem; margin: 0.5rem 0;
+}
+.page-title svg { color: var(--accent); }
+
+/* ── Data tables ──────────────────────────────────────────────────────── */
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.data-table th, .data-table td {
+  padding: 0.45rem 0.6rem; text-align: left;
+  border-bottom: 1px solid var(--border, #2a2a3a);
+}
+.data-table th { color: var(--text-muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.data-table td.reason-cell { color: var(--text-muted); max-width: 420px; }
+
+.denied-chip {
+  padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem;
+  background: rgba(255, 165, 2, 0.15); color: var(--warning);
+}
+
+/* ── Incidents ────────────────────────────────────────────────────────── */
+.incident-list { display: flex; flex-direction: column; gap: 0.9rem; }
+.incident-card { text-align: left; }
+.incident-card.incident-active { border-color: var(--danger); }
+.incident-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.incident-status {
+  padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+}
+.incident-status.active { background: rgba(255, 71, 87, 0.15); color: var(--danger); }
+.incident-status.resolved { background: rgba(46, 213, 115, 0.15); color: var(--success); }
+.risk-chip { padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; margin-left: auto; }
+.risk-chip.low { background: rgba(46, 213, 115, 0.12); color: var(--success); }
+.risk-chip.medium { background: rgba(255, 165, 2, 0.15); color: var(--warning); }
+.risk-chip.high { background: rgba(255, 71, 87, 0.12); color: #ff6b81; }
+.risk-chip.critical { background: rgba(255, 71, 87, 0.25); color: var(--danger); }
+.incident-trigger { margin: 0.5rem 0; color: var(--text-main); font-size: 0.9rem; }
+
+.phase-timeline { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.phase-item { display: flex; gap: 0.7rem; align-items: flex-start; }
+.phase-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--text-muted); }
+.phase-dot.phase_detected { background: var(--danger); }
+.phase-dot.phase_scaling { background: var(--accent); }
+.phase-dot.phase_shedding { background: var(--warning); }
+.phase-dot.phase_recovered { background: var(--success); }
+.phase-head { display: flex; gap: 0.6rem; font-size: 0.88rem; }
+.phase-detail { color: var(--text-muted); font-size: 0.82rem; }
+.phase-empty { margin: 0.4rem 0 0; }
+
+/* ── Policies ─────────────────────────────────────────────────────────── */
+.policies-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 860px) { .policies-grid { grid-template-columns: 1fr; } }
+
+/* ── Reports ──────────────────────────────────────────────────────────── */
+.report-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.5rem; }
+.report-link {
+  padding: 0.5rem 0.7rem; border-radius: 8px; text-decoration: none;
+  background: var(--bg-panel); color: var(--text-main); font-size: 0.9rem;
+}
+.report-link:hover { border-color: var(--accent); }
+.report-mode { font-size: 0.85rem; margin-left: 0.5rem; }
+.fault-window { padding: 0.35rem 0; border-bottom: 1px dashed var(--border, #2a2a3a); font-size: 0.9rem; }
+.fault-window:last-child { border-bottom: none; }

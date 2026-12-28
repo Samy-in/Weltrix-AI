@@ -139,6 +139,8 @@ def test_api_routes_registered():
         "/api/internal/events",
         "/ws/alerts",
         "/api/forecasts/accuracy",
+        "/api/reports",
+        "/api/reports/{run_id}",
     ):
         assert expected in paths, f"missing route {expected}"
 

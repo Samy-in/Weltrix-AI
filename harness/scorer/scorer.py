@@ -104,8 +104,16 @@ if __name__ == "__main__":
     ap.add_argument("record")
     ap.add_argument("--api", default="http://127.0.0.1:8000")
     ap.add_argument("--grace", type=float, default=DEFAULT_GRACE)
+    ap.add_argument("--save", action="store_true",
+                    help="write <record>.score.json next to the record, so the "
+                         "/api/reports permalink can show the score")
     a = ap.parse_args()
     selfcheck()
     rec = json.loads(Path(a.record).read_text())
     smp, inc, warn = fetch(a.api, rec)
-    print(render(rec, score(rec, smp, inc, a.grace), warn))
+    result = score(rec, smp, inc, a.grace)
+    print(render(rec, result, warn))
+    if a.save:
+        out = Path(a.record).with_suffix(".score.json")
+        out.write_text(json.dumps({"score": result, "warnings": warn}, indent=1))
+        print(f"score saved -> {out}")

@@ -335,6 +335,8 @@ t("/simulate-load", "/simulate-load" in routes)
 t("/simulate-error", "/simulate-error" in routes)
 t("/api/internal/update-status", "/api/internal/update-status" in routes)
 t("/api/forecasts/accuracy", "/api/forecasts/accuracy" in routes)
+t("/api/reports", "/api/reports" in routes)
+t("/api/reports/<run_id>", "/api/reports/{run_id}" in routes)
 
 # ═══ Forecast accuracy helpers ═══
 print("\n=== Forecast accuracy ===")

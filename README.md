@@ -67,11 +67,12 @@ Weltrix AI is an **intelligent operations platform** that monitors infrastructur
 </td>
 <td width="50%">
 
-### 🖥️ Real-Time Dashboard
-- **Live Metrics Streaming**: WebSocket-powered charts updating every 2s
-- **Risk Gauge**: Visual semicircle indicator (0–100)
-- **Alert Feed**: Color-coded alerts with timestamps
-- **Automation Log**: Live scaling decisions and actions
+### 🖥️ Four Dashboard Surfaces
+- **Live**: WebSocket metrics streaming, risk gauge, alert feed, automation log
+- **Incidents**: Active/resolved incidents with full phase timelines (detected → scaling → recovered)
+- **Model Trust**: Detector status + forecast MAPE per metric & horizon step
+- **Policies**: Scaling rules, live scaler state, and the denied-action audit trail (`denied_by`)
+- **Report Permalinks**: Every harness run record browsable at `#/report/<run_id>`
 
 </td>
 </tr>
@@ -191,6 +192,8 @@ npm install && npm run dev
 | `/api/model/status` | `GET` | Detector state + confidence + data points |
 | `/api/scaler/status` | `GET` | Auto-scaler replicas + cooldown info |
 | `/api/forecasts/accuracy` | `GET` | Forecast MAPE per metric & horizon step |
+| `/api/reports` | `GET` | List scenario run records (harness permalinks) |
+| `/api/reports/{run_id}` | `GET` | One run record + its saved score, if any |
 | `/simulate-load` | `GET` | 🧪 Trigger CPU/latency spike |
 | `/simulate-error` | `GET` | 🧪 Trigger error rate anomaly |
 
@@ -329,7 +332,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (86 checks covering all ML models, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
+Run the backend test suite (88 checks covering all ML models, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
 
 ```bash
 cd backend
@@ -350,11 +353,11 @@ pytest tests -v
 === AutoScaler ===          ✓ 6 tests
 === AutoScaler seams ===    ✓ 31 tests
 === Scraper ===             ✓ 2 tests
-=== API Routes ===          ✓ 14 tests
+=== API Routes ===          ✓ 16 tests
 === Forecast accuracy ===   ✓ 2 tests
 === K8s actuator ===        ✓ 3 tests
 ────────────────────────────────────────
-RESULTS: 86 passed, 0 failed
+RESULTS: 88 passed, 0 failed
 ```
 
 <br/>
@@ -415,6 +418,34 @@ docker exec docker-postgres-1 psql -U weltrix -d weltrix \
       FROM scaling_actions ORDER BY id DESC LIMIT 8;"
 ```
 
+<br/>
+
+## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Frontend Surfaces
+
+The React dashboard ships four surfaces plus permalinks, switched by a lightweight
+hash router (no router dependency):
+
+| Route | Surface | Data source |
+|:------|:--------|:------------|
+| `#/live` | Live metrics, risk gauge, alerts, automation log | WebSockets + `/api/predictions` |
+| `#/incidents` | Incident history with phase timelines | `/api/incidents` (+`/active`) |
+| `#/trust` | Detector status + forecast MAPE by metric × step | `/api/model/status`, `/api/forecasts/accuracy` |
+| `#/policies` | Scaling rules, live scaler state, denied-action audit | `/api/scaler/status`, `/api/pool/status` |
+| `#/report/<run_id>` | Scenario run record + score permalink | `/api/reports/{run_id}` |
+
+```bash
+cd frontend
+npm install && npm run dev   # http://localhost:5173
+```
+
+- The API base defaults to `http://localhost:8000`; override with
+  `window.WELTRIX_API = "https://..."` before the app loads.
+- The compose stack mounts `harness/runs` read-only into the api container
+  (`/reports`), so `/api/reports` serves whatever run records exist on the host.
+- Score a run with `--save` to attach its numbers to the permalink:
+  `python -m harness.scorer.scorer <record>.json --api http://127.0.0.1:8000 --save`
+  (writes `<record>.score.json` next to the record).
+
 
 <br/>
 
@@ -428,6 +459,7 @@ docker exec docker-postgres-1 psql -U weltrix -d weltrix \
 - [x] Forecast accuracy tracking (persisted MAPE per metric + horizon)
 - [x] React dashboard with live visualization
 - [x] Alembic schema migrations (one-shot migrate container, live DB at 0002)
+- [x] Frontend surfaces — Incidents / Model Trust / Policies + report permalinks
 - [ ] Slack/PagerDuty alert integrations
 - [ ] Historical anomaly replay & analysis
 - [ ] Multi-tenant support

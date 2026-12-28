@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -365,6 +366,51 @@ async def get_incidents(session: AsyncSession = Depends(get_session)):
 async def get_active_incident(session: AsyncSession = Depends(get_session)):
     active = await repo.active_incident(session)
     return {"active_incident": active.as_dict() if active else None}
+
+
+# ─── Scenario report permalinks (harness run records) ──────────────────────
+
+# Harness run records, volume-mounted read-only (see docker-compose.yml).
+# Empty/missing dir simply yields an empty report list.
+_REPORTS_DIR = os.getenv("WELTRIX_REPORTS_DIR", "/reports")
+_REPORT_ID = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+@app.get("/api/reports")
+async def list_reports():
+    """Run records available as permalink reports, newest first."""
+    if not os.path.isdir(_REPORTS_DIR):
+        return {"reports": []}
+    items = []
+    for name in os.listdir(_REPORTS_DIR):
+        if not name.endswith(".json") or name.endswith(".score.json"):
+            continue
+        path = os.path.join(_REPORTS_DIR, name)
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        items.append({"id": name[:-5], "mtime": mtime})
+    items.sort(key=lambda r: r["mtime"], reverse=True)
+    return {"reports": items[:50]}
+
+
+@app.get("/api/reports/{run_id}")
+async def get_report(run_id: str):
+    """One run record + its saved score, for the /#/report/<id> permalink."""
+    if not _REPORT_ID.match(run_id):
+        raise HTTPException(status_code=400, detail="invalid report id")
+    record_path = os.path.join(_REPORTS_DIR, f"{run_id}.json")
+    if not os.path.isfile(record_path):
+        raise HTTPException(status_code=404, detail="report not found")
+    with open(record_path, encoding="utf-8") as fh:
+        record = json.load(fh)
+    score = None
+    score_path = os.path.join(_REPORTS_DIR, f"{run_id}.score.json")
+    if os.path.isfile(score_path):
+        with open(score_path, encoding="utf-8") as fh:
+            score = json.load(fh)
+    return {"record": record, "score": score}
 
 
 # ─── Internal (scraper -> API) ─────────────────────────────────────────────

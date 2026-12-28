@@ -10,7 +10,7 @@ function ModelStatus() {
         const res = await fetch('http://localhost:8000/api/model/status');
         const data = await res.json();
         setStatus(data);
-      } catch (e) {
+      } catch {
         // API not reachable yet
       }
     };
