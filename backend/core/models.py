@@ -97,6 +97,9 @@ class ScalingAction(Base):
     reason: Mapped[str] = mapped_column(Text, default="")
     from_replicas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     to_replicas: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Which shield invariant blocked the intent ("cooldown", "at_max_replicas",
+    # ...) — set on denied rows, NULL on rows that actually executed.
+    denied_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
 
     def as_dict(self) -> dict:
@@ -106,6 +109,7 @@ class ScalingAction(Base):
             "reason": self.reason,
             "from_replicas": self.from_replicas,
             "to_replicas": self.to_replicas,
+            "denied_by": self.denied_by,
             "time": self.occurred_at.strftime("%H:%M:%S"),
             "timestamp": self.occurred_at.timestamp(),
         }

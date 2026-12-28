@@ -145,6 +145,7 @@ async def record_action(session: AsyncSession, action: dict) -> None:
         reason=action.get("reason", ""),
         from_replicas=action.get("from_replicas"),
         to_replicas=action.get("to_replicas"),
+        denied_by=action.get("denied_by"),
         payload=action,
     ))
 

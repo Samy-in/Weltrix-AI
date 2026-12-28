@@ -23,3 +23,5 @@ asyncpg==0.32.0
 redis==8.1.0
 pydantic-settings==2.16.2
 structlog==26.1.0
+# Migrations (compose "migrate" service runs alembic upgrade head from this image)
+alembic==1.20.1

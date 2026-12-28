@@ -194,9 +194,12 @@ class AutoScaler:
                      to_replicas=intent.target_replicas,
                      denied_by=verdict.reason, detail=verdict.message)
             if verdict.reason == "cooldown":
-                # Cooldown short-circuits before any bookkeeping, as it always has.
+                # Cooldown short-circuits before any bookkeeping, as it always
+                # has. The action is still reported (and persisted by the
+                # scraper) — now with the denying invariant attached.
                 return {
                     "action": "cooldown",
+                    "denied_by": "cooldown",
                     "message": verdict.message,
                     "replicas": self.current_replicas,
                     "timestamp": time.strftime("%H:%M:%S"),
@@ -206,7 +209,22 @@ class AutoScaler:
         # result, even when the shield denied the intent. Only execute() resets it.
         self._low_streak = intent.low_streak
 
-        return self.execute(intent) if verdict.allowed else None
+        if not verdict.allowed:
+            # Non-cooldown denials (replica bounds) used to fall through as
+            # None, so the audit trail never learned the scaler wanted to move
+            # but was blocked. Report the denial instead; execute() still never
+            # runs, so replicas/cooldown/history are untouched.
+            return {
+                "action": "denied",
+                "denied_by": verdict.reason,
+                "message": verdict.message,
+                "from_replicas": intent.current_replicas,
+                "to_replicas": intent.target_replicas,
+                "replicas": self.current_replicas,
+                "timestamp": time.strftime("%H:%M:%S"),
+            }
+
+        return self.execute(intent)
 
     def get_status(self):
         return {

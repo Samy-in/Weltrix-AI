@@ -283,13 +283,17 @@ s13 = AutoScaler()
 s13.evaluate({"risk_level": "HIGH", "risk_score": 65, "reasons": []})
 cd = s13.evaluate(low_eval)
 t("Cooldown returns cooldown action", cd["action"] == "cooldown" and cd["replicas"] == 3)
+t("Cooldown action carries denied_by", cd.get("denied_by") == "cooldown")
 t("Cooldown does not advance streak", s13._low_streak == 0)
 
-# At max, CRITICAL is denied without touching anything (old fall-through).
+# At max, CRITICAL is denied and now REPORTED (used to fall through as None).
 s14 = AutoScaler()
 s14.current_replicas = 8
-t("CRITICAL at max = None", s14.evaluate(crit) is None)
+den = s14.evaluate(crit)
+t("CRITICAL at max = denied action",
+  den["action"] == "denied" and den["denied_by"] == "at_max_replicas")
 t("CRITICAL at max sets no cooldown", s14.cooldown_until == 0 and not s14.action_history)
+t("Denied reports target unchanged", den["replicas"] == 8)
 
 # At min, LOW keeps counting forever and never scales down.
 s15 = AutoScaler()

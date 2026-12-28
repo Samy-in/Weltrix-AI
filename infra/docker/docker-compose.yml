@@ -25,6 +25,23 @@ services:
       retries: 20
     restart: always
 
+  migrate:
+    # One-shot schema evolution. Runs `alembic upgrade head` against the same
+    # DATABASE_URL as api/scraper (env.py reads core.config, never alembic.ini)
+    # and exits; api/scraper gate on its success. Replaces relying on
+    # create_all, which creates missing tables but never ALTERs existing ones
+    # (the reason the denied_by column needed a migration).
+    build:
+      context: ../../backend
+      dockerfile: api/Dockerfile
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://weltrix:${POSTGRES_PASSWORD:-weltrix-dev-password}@postgres:5432/weltrix
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       # backend/, not backend/api/: main.py imports core, automation and ml_engine.
@@ -47,6 +64,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: always
 
   scraper:
@@ -66,6 +85,8 @@ services:
         condition: service_healthy
       prometheus:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
     restart: always
 
   victim:

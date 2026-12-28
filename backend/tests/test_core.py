@@ -103,6 +103,29 @@ def test_execute_drives_pool_and_sets_cooldown():
     assert len(s.action_history) == 1
 
 
+def test_denied_intents_are_reported_with_reason():
+    # Shield denials surface as persisted actions instead of vanishing as
+    # None, so the audit trail (scaling_actions.denied_by) can answer "what
+    # blocked the scaler".
+    s = AutoScaler(worker_pool=_RecordingPool())
+    s.current_replicas = 8  # at max_replicas
+    result = s.evaluate({"risk_level": "CRITICAL", "reasons": ["forest"]})
+    assert result["action"] == "denied"
+    assert result["denied_by"] == "at_max_replicas"
+    # Nothing actually moved: no cooldown, no history, pool untouched.
+    assert s.cooldown_until == 0
+    assert not s.action_history
+    assert s.worker_pool.calls == []
+
+    # Cooldown denials keep their historical shape, plus denied_by.
+    s2 = AutoScaler(worker_pool=_RecordingPool())
+    s2.evaluate({"risk_level": "HIGH", "reasons": ["z"]})
+    cooled = s2.evaluate({"risk_level": "CRITICAL", "reasons": ["z"]})
+    assert cooled["action"] == "cooldown"
+    assert cooled["denied_by"] == "cooldown"
+    assert s2.worker_pool.calls == [("up", 1)]
+
+
 def test_api_routes_registered():
     from api.main import app
 

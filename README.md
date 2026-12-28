@@ -144,6 +144,7 @@ git clone https://github.com/Samy-in/Weltrix-AI.git
 cd Weltrix-AI
 
 # Start all services (API + Scraper + Prometheus + Grafana)
+# (schema migrations run automatically via the one-shot migrate service)
 cd infra/docker
 docker-compose up --build -d
 
@@ -328,7 +329,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (84 checks covering all ML models, scaler seams, scraper, API routes, and the k8s actuator):
+Run the backend test suite (86 checks covering all ML models, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
 
 ```bash
 cd backend
@@ -347,13 +348,13 @@ pytest tests -v
 === AnomalyDetector ===     ✓ 22 tests
 === MetricsPredictor ===    ✓ 6 tests
 === AutoScaler ===          ✓ 6 tests
-=== AutoScaler seams ===    ✓ 29 tests
+=== AutoScaler seams ===    ✓ 31 tests
 === Scraper ===             ✓ 2 tests
 === API Routes ===          ✓ 14 tests
 === Forecast accuracy ===   ✓ 2 tests
 === K8s actuator ===        ✓ 3 tests
 ────────────────────────────────────────
-RESULTS: 84 passed, 0 failed
+RESULTS: 86 passed, 0 failed
 ```
 
 <br/>
@@ -386,6 +387,37 @@ settle; scraper logs `k8s_deployment_patched`; 0 false positives.
 
 <br/>
 
+## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Database Migrations (Alembic)
+
+Schema changes go through [Alembic](https://alembic.sqlalchemy.org/) — no more
+`create_all` drift. The compose stack runs a **one-shot `migrate` service**
+(api image, `alembic upgrade head`) before `api` and `scraper` start, so a
+plain `docker compose up` always lands on the latest schema.
+
+```bash
+# Apply migrations (or just start the stack — the migrate gate runs first)
+docker compose -f infra/docker/docker-compose.yml up -d --build migrate
+
+# Create a new revision after editing backend/core/models.py (from backend/)
+alembic revision --autogenerate -m "describe the change"
+alembic upgrade head          # local dev (reads DATABASE_URL / core Settings)
+```
+
+Current revisions: `0001` initial schema (6 tables), `0002` adds
+`scaling_actions.denied_by` — the shield invariant that blocked a scale intent
+(`cooldown`, `at_max_replicas`, `at_min_replicas`, …) is now persisted on every
+denied row, so the audit trail explains *why* nothing happened, not just what did.
+Verify live:
+
+```bash
+docker exec docker-postgres-1 psql -U weltrix -d weltrix \
+  -c "SELECT action, denied_by, from_replicas, to_replicas, occurred_at
+      FROM scaling_actions ORDER BY id DESC LIMIT 8;"
+```
+
+
+<br/>
+
 ## <img src="https://media.giphy.com/media/kH6CqYiquZawmU1HI6/giphy.gif" width="30"> Roadmap
 
 - [x] Multi-model anomaly detection ensemble
@@ -395,7 +427,7 @@ settle; scraper logs `k8s_deployment_patched`; 0 false positives.
 - [x] Kubernetes actuator (scaler drives Deployment replicas; kind-verified)
 - [x] Forecast accuracy tracking (persisted MAPE per metric + horizon)
 - [x] React dashboard with live visualization
-- [ ] Alembic schema migrations
+- [x] Alembic schema migrations (one-shot migrate container, live DB at 0002)
 - [ ] Slack/PagerDuty alert integrations
 - [ ] Historical anomaly replay & analysis
 - [ ] Multi-tenant support
