@@ -1,416 +1,212 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:1a1b4b,100:4c1d95&height=200&section=header&text=Weltrix%20AI&fontSize=70&fontColor=ffffff&animation=fadeIn&fontAlignY=35&desc=Self-Healing%20Infrastructure%20Intelligence&descSize=18&descAlignY=52&descColor=a78bfa" width="100%"/>
+```text
+██╗    ██╗███████╗██╗     ██╗████████╗ ██████╗ ██╗██╗
+██║    ██║██╔════╝██║     ██║   ╚══██╔══╝██╔═══██╗██║██║
+██║ █╗ ██║█████╗  ██║     ██║      ██║   ██║   ██║██║██║
+██║███╗██║██╔══╝  ██║     ██║      ██║   ██║   ██║██║██║
+╚███╔███╔╝███████╗███████╗██║      ██║   ╚██████╔╝██║██║
+ ╚══╝╚══╝ ╚══════╝╚══════╝╚═╝      ╚═╝    ╚═════╝ ╚═╝╚═╝
+```
 
-<br/>
+### *welt* (German: **the world**) + *matrix* (**the lattice that holds it**)
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=3000&pause=1000&color=A78BFA&center=true&vCenter=true&multiline=false&repeat=true&width=600&height=35&lines=Real-time+Anomaly+Detection+%F0%9F%94%8D;Predictive+Auto-Scaling+%F0%9F%93%88;Automated+Remediation+%E2%9A%A1;ML-Powered+DevOps+Intelligence+%F0%9F%A7%A0" alt="Typing SVG" />
+**An immune system for infrastructure — it senses, decides, acts, remembers,
+and then proves how well it did.**
 
-<br/><br/>
+[![CI](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml)
+[![checks](https://img.shields.io/badge/suite-91%20checks%20passing-brightgreen?logo=pytest&logoColor=white)](backend/tests/test_backend.py)
+[![vitest](https://img.shields.io/badge/vitest-11%20UI%20tests-brightgreen?logo=vitest&logoColor=white)](frontend)
+[![Python](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](frontend/package.json)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](infra/docker/docker-compose.yml)
+[![kind](https://img.shields.io/badge/kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)](infra/k8s/target-deployment.yaml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
-
-<br/>
-
-<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%">
+```text
+$ weltrix boot
+▸ watchers ......... online    prometheus → scraper · 5 s cadence
+▸ immune memory .... loaded    4-model ensemble: z-score · spike · forest · trend
+▸ forecast cortex .. running   Holt double-exponential · 5-step horizon · MAPE-scored
+▸ actuators ........ armed     WorkerPool  ∪  Kubernetes Deployment replicas
+▸ medical records .. open      every decision audited — denials included
+```
 
 </div>
 
-<br/>
+---
 
-## <img src="https://media.giphy.com/media/iY8CRBdQXODJSCERIr/giphy.gif" width="30"> What is Weltrix AI?
+## Table of contents
 
-Weltrix AI is an **intelligent operations platform** that monitors infrastructure health in real-time, detects anomalies before they become outages, predicts future resource demands, and automatically scales services — all without human intervention.
+1. [Why Weltrix exists](#-why-weltrix-exists)
+2. [Proof, not promises](#-proof-not-promises)
+3. [How it thinks](#-how-it-thinks)
+4. [The four senses](#-the-four-senses)
+5. [Actuation: pools and Deployments](#-actuation-pools-and-deployments)
+6. [The evaluation harness](#-the-evaluation-harness)
+7. [Forecast honesty](#-forecast-honesty)
+8. [Dashboard surfaces](#-dashboard-surfaces)
+9. [Vital signs (quick start)](#-vital-signs-quick-start)
+10. [API reference](#-api-reference)
+11. [Schema migrations](#-schema-migrations)
+12. [Testing](#-testing)
+13. [Project structure](#-project-structure)
+14. [Roadmap](#-roadmap)
 
-> <img src="https://media.giphy.com/media/VgCDAzcKvsR6OM0uWg/giphy.gif" width="18"> Think of it as an **AI SRE (Site Reliability Engineer)** watching your systems 24/7.
+---
 
-<br/>
+## 🧭 Why Weltrix exists
 
-## <img src="https://media.giphy.com/media/j2pOGeGYKe2xCCKwfi/giphy.gif" width="30"> Key Features
+Monitoring is a solved problem. Prometheus will happily tell you your service
+died — after it died, on a dashboard somebody has to be staring at.
 
-<table>
-<tr>
-<td width="50%">
+Weltrix is not another dashboard. It is the **closed loop** that comes after
+the dashboard: notice → decide → act → remember. And unlike most self-healing
+demos, it refuses to *claim* quality — it **measures** it. Every detection
+runs against ground-truth fault windows, so the system can tell you things
+like *"I detect a 1 MB/s memory leak in 5.7 seconds at 0 false positives per
+hour"* — with receipts.
 
-### 🧠 ML-Powered Detection
-- **4-Model Ensemble**: Adaptive Z-Score + Isolation Forest + Spike Detection + Memory Trend (slow-leak drift)
-- **Composite Risk Scoring**: 0–100 weighted score across all models
-- **Self-Training**: Models improve as they see more data
-- **Per-Metric Sensitivity**: Custom thresholds for CPU, memory, latency
+| It is | It is not |
+|:------|:----------|
+| A self-healing control loop with a falsifiable eval harness | A hosted product or a Datadog replacement |
+| A measured, auditable scaling brain (worker pools *or* k8s Deployments) | Novel ML — the models are textbook; the contribution is the loop and the measurement |
+| A chaos-tested prototype: 91 backend checks, live kind-cluster actuation | Production-hardened — single node, synthetic victim, work-in-progress |
 
-</td>
-<td width="50%">
+> Read [Proof, not promises](#-proof-not-promises) first. Everything else is
+> implementation detail.
 
-### 📈 Predictive Intelligence
-- **5-Step Forecasting**: Holt's exponential smoothing with confidence bands
-- **Trend Classification**: STABLE → RISING → SPIKE_EXPECTED
-- **Early Warning**: Detects degradation before thresholds are breached
-- **Adaptive Intervals**: Adjusts to data velocity
+---
 
-</td>
-</tr>
-<tr>
-<td width="50%">
+## 📊 Proof, not promises
 
-### ⚡ Automated Remediation
-- **Smart Scaling**: Auto scale-up on HIGH/CRITICAL, scale-down on LOW
-- **Cooldown Logic**: Prevents thrashing with configurable quiet periods
-- **Health Checks**: Triggered on MEDIUM risk for proactive validation
-- **Decision Audit Trail**: Every action logged with reasoning
-- **Kubernetes-native**: scaler can drive a kind/k8s Deployment instead of the local worker pool (see [Kubernetes Actuator](#-kubernetes-actuator-phase-3b))
+Faults are injected into a real victim service with **ground-truth windows**
+(the runner records exactly when each fault starts and ends, on the victim's
+own clock). The scorer then matches incidents against those windows. These
+are numbers from actual runs, not aspirations:
 
-</td>
-<td width="50%">
+| Injected fault | Detected in | Coverage | False positives | Missed |
+|:---------------|:-----------:|:--------:|:---------------:|:------:|
+| Traffic spike — load 10 → 40 rps | **5.3–6.1 s** | 4/12 – 11/12 | **0** | 0/1 |
+| Memory leak — +1 MB/s for 300 s | **5.7 s** | 19/22 | **0** | 0/1 |
+| Dependency slowdown — +400 ms latency | **5.6 s** | 17/18 | **0** | 0/1 |
+| *Null run — 12 min, no faults* | — | — | **0** *(95% UB ≈ 15/h)* | — |
 
-### 🖥️ Four Dashboard Surfaces
-- **Live**: WebSocket metrics streaming, risk gauge, alert feed, automation log
-- **Incidents**: Active/resolved incidents with full phase timelines (detected → scaling → recovered)
-- **Model Trust**: Detector status + forecast MAPE per metric & horizon step
-- **Policies**: Scaling rules, live scaler state, and the denied-action audit trail (`denied_by`)
-- **Report Permalinks**: Every harness run record browsable at `#/report/<run_id>`
+**The scaling loop, verified on a real Kubernetes cluster (kind):**
 
-</td>
-</tr>
-</table>
+```text
+traffic_spike fault window opens          replicas 2 → 3   (t+125 s, ~5 s after detection)
+fault clears, risk settles                replicas 3 → 2   (back at baseline after settle)
+```
 
-<br/>
+with every decision — including the ones *denied* — persisted to Postgres
+(`k8s_deployment_patched`, `scale_up`, `scale_down`, `denied by cooldown /
+at_min_replicas` all visible in the audit trail).
 
-## <img src="https://media.giphy.com/media/RbDKaczqWovIugyJmW/giphy.gif" width="30"> Architecture
+### The miss that became a model
+
+The most honest row in the table above is the memory leak. The original
+3-model point-ensemble **missed it entirely**: a slow ramp keeps every sample
+inside the z-score deadband, and risk peaked at 27.9 — one point under the
+incident line. That measurement became Model 4 (trend detection), and the
+re-run caught the same leak in 5.7 s. Detect → measure → fix → re-measure:
+that loop *is* the project.
+
+---
+
+## 🧠 How it thinks
+
+An immune system, mapped one-to-one onto the architecture:
+
+| Immune system | Weltrix | Code |
+|:--------------|:--------|:-----|
+| **Senses** — constantly sample the environment | Prometheus scrapes the victim; the scraper polls every 5 s | `metrics_ingestion/scraper.py` |
+| **Recognizes** — distinguish self from non-self | 4-model ensemble → composite risk 0–100 | `ml_engine/anomaly_detector.py` |
+| **Anticipates** — react before the symptom peaks | Holt forecast, 5 steps × 3 metrics, MAPE-scored | `ml_engine/predictor.py` |
+| **Responds** — act, but never flail | decide → shield → execute, cooldown 30 s, bounds 2–8 | `automation/scaler.py`, `automation/k8s_actuator.py` |
+| **Remembers** — full history, denials included | Postgres: incidents, phases, actions, `denied_by` | `core/`, Alembic migrations |
 
 ```mermaid
 graph TB
-    subgraph Frontend["🖥️ React Dashboard (port 5173)"]
-        Charts[Live Charts]
-        Gauge[Risk Gauge]
-        Alerts[Alert Feed]
+    subgraph Harness["🧪 Evaluation harness (ground truth)"]
+        Runner[Scenario runner] -->|faults: spike · leak · latency| Victim
+        Scorer[Scorer] -->|"latency · coverage · FP · miss"| Reports[Report permalinks]
     end
 
-    subgraph Backend["⚙️ FastAPI Server (port 8000)"]
-        API[REST API]
-        WS[WebSocket Hub]
-        Prom[Prometheus Metrics]
+    subgraph Engine["⚙️ The immune loop"]
+        Prom[(Prometheus)]
+        Scraper[Scraper · 5 s]
+        Detector[4-model ensemble]
+        Predictor[Holt forecaster]
+        Scaler[AutoScaler · decide / shield / execute]
+        Pool[WorkerPool]
+        K8s[K8sActuator]
+        DB[(Postgres · audit)]
     end
 
-    subgraph ML["🧠 ML Pipeline"]
-        Scraper[Metrics Scraper]
-        Detector[Anomaly Detector]
-        Predictor[Forecaster]
-        Scaler[Auto-Scaler]
-    end
-
-    subgraph Infra["📊 Observability"]
-        PromServer[Prometheus]
-        Grafana[Grafana]
-    end
-
-    PromServer -->|query 5s| Scraper
-    Scraper --> Detector
+    Victim --> Prom --> Scraper --> Detector --> Scaler
     Scraper --> Predictor
-    Detector --> Scaler
-    Scraper -->|WebSocket| WS
-    WS -->|alerts + actions| Frontend
-    WS -->|live metrics| Frontend
-    API -->|REST| Frontend
-    Backend -->|scrape 2s| PromServer
-    PromServer --> Grafana
+    Scaler -->|default| Pool
+    Scaler -->|K8S_DEPLOYMENT_NAME| K8s -->|patches spec.replicas| Deploy[kind Deployment]
+    Scaler --> DB
+    Scraper -->|WS alerts + metrics| UI[React surfaces]
+
+    Scorer -->|reads history + incidents| DB
 ```
 
-<br/>
-
-## <img src="https://media.giphy.com/media/WUlplcMpOCEmTGBtBW/giphy.gif" width="30"> Tech Stack
-
-| Layer | Technologies |
-|:------|:------------|
-| **Backend API** | FastAPI · Uvicorn · Prometheus Client · WebSockets |
-| **ML Engine** | scikit-learn (Isolation Forest) · NumPy · Pandas |
-| **Prediction** | Holt's Double Exponential Smoothing (custom impl) |
-| **Metrics** | Prometheus · psutil (system metrics) |
-| **Frontend** | React 19 · Vite 7 · Recharts · Lucide Icons |
-| **Infrastructure** | Docker Compose · Grafana · Multi-service orchestration |
-
-<br/>
-
-## <img src="https://media.giphy.com/media/UVG0BN8TOMKkPOJS6e/giphy.gif" width="30"> Quick Start
-
-### Option 1: Docker (Full Stack)
-
-```bash
-# Clone and launch everything
-git clone https://github.com/Samy-in/Weltrix-AI.git
-cd Weltrix-AI
-
-# Start all services (API + Scraper + Prometheus + Grafana)
-# (schema migrations run automatically via the one-shot migrate service)
-cd infra/docker
-docker-compose up --build -d
-
-# Start frontend
-cd ../../frontend
-npm install && npm run dev
-```
-
-### Option 2: Local Development (No Docker)
-
-```bash
-# Terminal 1 — Backend API
-cd backend/api
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-
-# Terminal 2 — Frontend
-cd frontend
-npm install && npm run dev
-```
-
-### 🌐 Access Points
-
-| Service | URL |
-|---------|-----|
-| **Dashboard** | http://localhost:5173 |
-| **API Docs** | http://localhost:8000/docs |
-| **API Health** | http://localhost:8000 |
-| **Prometheus** | http://localhost:9090 |
-| **Grafana** | http://localhost:3000 |
-
-<br/>
-
-## <img src="https://media.giphy.com/media/gutZ5Pm6Xl62eIf5RZ/giphy.gif" width="30"> API Reference
-
-<details>
-<summary><b>📡 REST Endpoints</b></summary>
-
-| Endpoint | Method | Description |
-|:---------|:------:|:------------|
-| `/` | `GET` | Health check + uptime |
-| `/metrics` | `GET` | Prometheus metrics export |
-| `/api/predictions` | `GET` | ML forecast with confidence bands |
-| `/api/model/status` | `GET` | Detector state + confidence + data points |
-| `/api/scaler/status` | `GET` | Auto-scaler replicas + cooldown info |
-| `/api/forecasts/accuracy` | `GET` | Forecast MAPE per metric & horizon step |
-| `/api/reports` | `GET` | List scenario run records (harness permalinks) |
-| `/api/reports/{run_id}` | `GET` | One run record + its saved score, if any |
-| `/simulate-load` | `GET` | 🧪 Trigger CPU/latency spike |
-| `/simulate-error` | `GET` | 🧪 Trigger error rate anomaly |
-
-</details>
-
-<details>
-<summary><b>🔄 WebSocket Channels</b></summary>
-
-| Channel | Purpose | Data |
-|:--------|:--------|:-----|
-| `ws://localhost:8000/ws/internal/alerts` | Alerts & Actions | `{type, risk_level, risk_score, reasons, action}` |
-| `ws://localhost:8000/ws/metrics/stream` | Live Metrics | `{cpu, memory, latency, timestamp}` |
-
-**Example — Connect to alerts:**
-```javascript
-const ws = new WebSocket('ws://localhost:8000/ws/internal/alerts');
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  console.log(`[${data.risk_level}] Score: ${data.risk_score}`);
-};
-```
-
-</details>
-
-<details>
-<summary><b>🧪 Simulate Anomalies</b></summary>
-
-```bash
-# Spike CPU and latency to trigger HIGH/CRITICAL alerts
-curl http://localhost:8000/simulate-load
-
-# Simulate error rate — triggers anomaly detection
-curl http://localhost:8000/simulate-error
-
-# Check ML model state
-curl http://localhost:8000/api/model/status | python -m json.tool
-
-# Get predictions with confidence bands
-curl http://localhost:8000/api/predictions | python -m json.tool
-
-# Forecast accuracy — MAPE of persisted forecasts vs observed samples,
-# per metric and horizon step (filled by the scraper every 5s cycle)
-curl http://localhost:8000/api/forecasts/accuracy | python -m json.tool
-```
-
-</details>
-
-<br/>
-
-## <img src="https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif" width="30"> ML Models Deep Dive
-
-### Model 1: Adaptive Z-Score
-
-```
-Score = |value - μ| / σ     →  anomaly if score > 2.0
-```
-- Rolling window over recent history
-- **Per-metric minimum σ thresholds** prevent false positives on low-variance metrics
-- CPU/Memory: `min_std = 0.5` | Latency: `min_std = 0.01`
-
-### Model 2: Isolation Forest
-
-- Unsupervised ML trained on 3 features: `[cpu, memory, latency]`
-- `n_estimators=150`, `contamination=0.05`
-- Auto-retrains every 25 new data points
-- Outputs normalized anomaly score (0.0 = normal → 1.0 = anomalous)
-
-### Model 3: Spike Detection
-
-```
-rate_of_change = |current - previous| / previous
-anomaly if rate > 0.3 (30% sudden change)
-```
-- Catches **sudden jumps** that averaging-based models miss
-- Works even before Isolation Forest has enough training data
-
-### Model 4: Memory Trend (slow-leak drift)
-
-```
-slope, R² = least-squares fit over the last 12 memory samples
-anomaly if slope ≥ 0.5 pts/sample AND R² ≥ 0.8 AND monotonic rise
-```
-- The point models above are blind to a slow leak: every sample sits only
-  ~1 point over the trailing mean, inside the z-score deadband (measured:
-  a 1MB/s leak peaked at risk 27.9, just under the 30-point incident line)
-- Gates separate a real leak (~+1.0 pt/sample, linear) from cold-start
-  cache warmup (~+0.3 pt/sample) and from step jumps (spike model's job)
-
-### Composite Risk Score
-
-```
-risk_score = 35×zscore_flag + 25×spike_flag + 40×forest_score + 30×trend_flag
-
-Levels:  0-30 → LOW  |  30-60 → MEDIUM  |  60-80 → HIGH  |  80-100 → CRITICAL
-```
-
-<br/>
-
-## <img src="https://media.giphy.com/media/SS8CV2LO0Wkqaim7E5/giphy.gif" width="30"> Project Structure
-
-```
-Weltrix-AI/
-├── backend/
-│   ├── api/
-│   │   ├── main.py              # FastAPI server + WebSocket hub
-│   │   ├── requirements.txt
-│   │   └── Dockerfile
-│   ├── ml_engine/
-│   │   ├── anomaly_detector.py  # 4-model ensemble detector
-│   │   └── predictor.py         # Exponential smoothing forecaster
-│   ├── automation/
-│   │   └── scaler.py            # Auto-scaling decision engine
-│   └── metrics_ingestion/
-│       └── scraper.py           # Prometheus poller + ML orchestrator
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx              # Main dashboard layout
-│   │   ├── components/
-│   │   │   ├── MetricsChart.jsx # Live area charts + predictions
-│   │   │   ├── RiskGauge.jsx    # SVG semicircle gauge
-│   │   │   ├── ModelStatus.jsx  # ML model health panel
-│   │   │   └── AutomationLog.jsx# Action feed
-│   │   └── index.css            # Dark-mode styling
-│   └── package.json
-├── infra/
-│   └── docker/
-│       ├── docker-compose.yml   # 4-service orchestration
-│       └── prometheus/
-│           └── prometheus.yml   # Scrape config
-├── start.bat                    # Windows launcher
-├── stop.bat                     # Graceful shutdown
-└── README.md
-```
-
-<br/>
-
-## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
-
-Run the backend test suite (91 checks covering all ML models, the static baseline detector, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
-
-```bash
-cd backend
-python -X utf8 tests/test_backend.py
-```
-
-CI (`.github/workflows/ci.yml`) also runs ruff and a pytest set over the core seams on every push:
-
-```bash
-pip install -r requirements-dev.txt
-ruff check .
-pytest tests -v
-```
-
-```
-=== AnomalyDetector ===     ✓ 22 tests
-=== MetricsPredictor ===    ✓ 6 tests
-=== AutoScaler ===          ✓ 6 tests
-=== AutoScaler seams ===    ✓ 31 tests
-=== Scraper ===             ✓ 2 tests
-=== API Routes ===          ✓ 16 tests
-=== Forecast accuracy ===   ✓ 2 tests
-=== K8s actuator ===        ✓ 3 tests
-────────────────────────────────────────
-RESULTS: 91 passed, 0 failed
-```
-
-<br/>
-
-## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Kubernetes Actuator (Phase 3B)
-
-The scaler's execution target is pluggable. By default it scales the in-process
-`WorkerPool`; set `K8S_DEPLOYMENT_NAME` and it patches `spec.replicas` of a real
-Kubernetes **Deployment** instead (read-then-patch via the `kubernetes` client,
-`scale_down` never parks the Deployment below 1 replica).
-
-```text
-signal path (unchanged):  victim → scraper → detector → AutoScaler
-execution path (Path A):  AutoScaler → K8sActuator → kind Deployment replicas
-```
-
-Wiring (kind cluster named `weltrix`, target Deployment `weltrix-target`):
-
-```bash
-kubectl apply -f infra/k8s/target-deployment.yaml        # namespace weltrix, 2 replicas
-kind load docker-image docker-victim:latest --name weltrix
-docker compose -f infra/docker/docker-compose.yml \
-                -f infra/docker/docker-compose.k8s.yml up -d --build scraper
-```
-
-The override compose attaches the scraper to the kind network and mounts a
-kubeconfig (gitignored, regenerate it if the cluster is recreated). Verified
-live: traffic-spike fault → replicas 2→3 in ~5s of detection, back to 2 after
-settle; scraper logs `k8s_deployment_patched`; 0 false positives.
-
-<br/>
-
-## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Database Migrations (Alembic)
-
-Schema changes go through [Alembic](https://alembic.sqlalchemy.org/) — no more
-`create_all` drift. The compose stack runs a **one-shot `migrate` service**
-(api image, `alembic upgrade head`) before `api` and `scraper` start, so a
-plain `docker compose up` always lands on the latest schema.
-
-```bash
-# Apply migrations (or just start the stack — the migrate gate runs first)
-docker compose -f infra/docker/docker-compose.yml up -d --build migrate
-
-# Create a new revision after editing backend/core/models.py (from backend/)
-alembic revision --autogenerate -m "describe the change"
-alembic upgrade head          # local dev (reads DATABASE_URL / core Settings)
-```
-
-Current revisions: `0001` initial schema (6 tables), `0002` adds
-`scaling_actions.denied_by` — the shield invariant that blocked a scale intent
-(`cooldown`, `at_max_replicas`, `at_min_replicas`, …) is now persisted on every
-denied row, so the audit trail explains *why* nothing happened, not just what did.
-Verify live:
+---
+
+## 🔬 The four senses
+
+Each model covers a blind spot of the others. The composite score is
+`35×z + 25×spike + 40×forest + 30×trend`, levelled at
+**30 / 60 / 80** (MEDIUM / HIGH / CRITICAL — 30+ is an incident).
+
+### 1 — Adaptive Z-score (deviation)
+`|value − μ| / σ > 2.0` over a rolling window, with per-metric σ floors
+(cpu/mem `0.5`, latency `0.01`) so quiet metrics don't cry wolf.
+
+### 2 — Spike detection (sudden change)
+Rate-of-change > 30% between consecutive samples. Catches jumps before the
+forest has trained; latency's deadband is 0 by design (steps, not ramps).
+
+### 3 — Isolation Forest (shape)
+Unsupervised, 3 features `[cpu, memory, latency]`, 150 trees, retrained every
+25 points. Recognizes *combinations* that never appear in healthy traffic.
+
+### 4 — Memory trend (slow drift)
+Least-squares slope over the last 12 samples: flagged only when
+`slope ≥ 0.5 pts/sample` **and** `R² ≥ 0.8` **and** the rise is monotonic.
+This is the model the eval harness forced into existence — see
+[the miss that became a model](#the-miss-that-became-a-model). A step jump
+(1 positive delta) or cold-start warmup (~+0.3 pts/sample) does not qualify.
+
+> A static-threshold baseline detector ships in the repo
+> (`ml_engine/static_detector.py`, `DETECTOR_MODE=static`) — the point is
+> comparison, not strawmen: fixed lines miss anything that doesn't cross them.
+
+---
+
+## ⚡ Actuation: pools and Deployments
+
+The decision core is executor-agnostic: `decide()` wants, `shield()` permits,
+`execute()` acts. Swap the execution target without touching the brain.
+
+| Risk | Intent | Shield |
+|:-----|:-------|:-------|
+| CRITICAL (≥ 80) | scale **+2** | cooldown 30 s · bounds 2–8 · never parks a Deployment below 1 |
+| HIGH (60–80) | scale **+1** | same |
+| MEDIUM (30–60) | health check (10 s) | same |
+| LOW × 3 streak | scale **−1** | same |
+
+Default target: the in-process `WorkerPool` (which also does 503 load
+shedding). Set `K8S_DEPLOYMENT_NAME` and the same decisions patch
+`spec.replicas` of a real Kubernetes Deployment instead — verified live on a
+kind cluster (see [Proof](#-proof-not-promises)).
+
+Every **denied** intent is persisted with its reason — `cooldown`,
+`at_max_replicas`, `at_min_replicas` — so the audit trail explains *why
+nothing happened*, not just what did:
 
 ```bash
 docker exec docker-postgres-1 psql -U weltrix -d weltrix \
@@ -418,83 +214,223 @@ docker exec docker-postgres-1 psql -U weltrix -d weltrix \
       FROM scaling_actions ORDER BY id DESC LIMIT 8;"
 ```
 
-<br/>
+---
 
-## <img src="https://media.giphy.com/media/KAq5w47Yt6U7xL7ZfE/giphy.gif" width="30"> Frontend Surfaces
+## 🧪 The evaluation harness
 
-The React dashboard ships four surfaces plus permalinks, switched by a lightweight
-hash router (no router dependency):
+The part most "AI monitoring" projects don't have. `harness/` contains a
+victim service with programmable faults, a load generator, scenario
+definitions, and a scorer that grades the engine against ground truth:
 
-| Route | Surface | Data source |
+```bash
+# 1. run a scenario (faults + load, recorded on the victim's clock)
+python -X utf8 -m harness.runner.runner harness/scenarios/memory_leak.json --mode observe
+
+# 2. grade it against ground-truth fault windows
+python -X utf8 -m harness.scorer.scorer harness/runs/<record>.json \
+       --api http://127.0.0.1:8000 --save
+```
+
+Scorer output — detection **latency**, **coverage** (fault samples above
+risk 30), **false positives per hour with a 95 % upper bound**, and **miss
+rate** — is saved next to the record and becomes a permalink on the dashboard
+(`#/report/<run_id>`). Scenarios: `null` (purity), `traffic_spike`,
+`memory_leak`, `dependency_slowdown`.
+
+---
+
+## 🔮 Forecast honesty
+
+Forecasts are persisted at issue time and scored when their horizon arrives —
+so the MAPE below is *measured*, not backtested:
+
+| Metric | Step 1 | Step 5 | Overall |
+|:-------|-------:|-------:|--------:|
+| memory | ~0.03 % | — | **0.44 %** |
+| latency | ~0.01 % | — | **1.50 %** |
+| cpu | ~12.5 % | ~41.5 % | 25.8 % |
+
+**Known weakness, stated plainly:** Holt on noisy cpu degrades steeply with
+horizon. Trust short horizons; trust memory and latency. (Damped trend /
+per-metric smoothing is on the roadmap.)
+
+Live numbers: `curl http://localhost:8000/api/forecasts/accuracy`
+(refreshed every 5 s cycle by the scraper, floored error denominators:
+cpu/mem 1 %, latency 0.01 %).
+
+---
+
+## 🖥️ Dashboard surfaces
+
+React 19 + Vite, hash-routed (zero router dependency), every state handled —
+loading, error, empty:
+
+| Route | Surface | Reads from |
 |:------|:--------|:------------|
-| `#/live` | Live metrics, risk gauge, alerts, automation log | WebSockets + `/api/predictions` |
-| `#/incidents` | Incident history with phase timelines | `/api/incidents` (+`/active`) |
+| `#/live` | Live metrics, risk gauge, alert feed, automation log | WebSockets + `/api/predictions` |
+| `#/incidents` | Incident history with phase timelines | `/api/incidents` |
 | `#/trust` | Detector status + forecast MAPE by metric × step | `/api/model/status`, `/api/forecasts/accuracy` |
-| `#/policies` | Scaling rules, live scaler state, denied-action audit | `/api/scaler/status`, `/api/pool/status` |
+| `#/policies` | Scaling rules, live scaler state, **denied-action audit** | `/api/scaler/status`, `/api/pool/status` |
 | `#/report/<run_id>` | Scenario run record + score permalink | `/api/reports/{run_id}` |
 
 ```bash
-cd frontend
-npm install && npm run dev   # http://localhost:5173
+cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
-- The API base defaults to `http://localhost:8000`; override with
-  `window.WELTRIX_API = "https://..."` before the app loads. All pages —
-  including the Live WebSockets — derive their URLs from this base, so the
-  dashboard works from LAN/remote hosts, not just localhost.
-- The compose stack mounts `harness/runs` read-only into the api container
-  (`/reports`), so `/api/reports` serves whatever run records exist on the host.
-- Score a run with `--save` to attach its numbers to the permalink:
-  `python -m harness.scorer.scorer <record>.json --api http://127.0.0.1:8000 --save`
-  (writes `<record>.score.json` next to the record).
-- `npm run test` (vitest, 11 UI tests) and `npm run lint` (eslint) run in CI
-  alongside the backend checks.
+API base is derived once (`window.WELTRIX_API` override) — WebSockets
+included — so the dashboard works from LAN, not just localhost.
 
+---
 
-<br/>
+## 💓 Vital signs (quick start)
 
-## <img src="https://media.giphy.com/media/kH6CqYiquZawmU1HI6/giphy.gif" width="30"> Roadmap
+**Full stack (Docker):**
 
-- [x] Multi-model anomaly detection ensemble
-- [x] Real-time WebSocket streaming
-- [x] Predictive forecasting with confidence bands
-- [x] Automated scaling decisions
-- [x] Kubernetes actuator (scaler drives Deployment replicas; kind-verified)
-- [x] Forecast accuracy tracking (persisted MAPE per metric + horizon)
-- [x] React dashboard with live visualization
-- [x] Alembic schema migrations (one-shot migrate container, live DB at 0002)
-- [x] Frontend surfaces — Incidents / Model Trust / Policies + report permalinks
-- [ ] Slack/PagerDuty alert integrations
-- [ ] Historical anomaly replay & analysis
-- [ ] Multi-tenant support
-- [ ] Terraform IaC provisioning
+```bash
+git clone https://github.com/Samy-in/Weltrix-AI.git
+cd Weltrix-AI/infra/docker
+docker compose up --build -d        # migrations run automatically (one-shot migrate service)
+cd ../../frontend && npm install && npm run dev
+```
 
-<br/>
+**Kubernetes actuation (kind):**
 
-## <img src="https://media.giphy.com/media/Lqo3UBlXeHwZDoebKX/giphy.gif" width="30"> Contributing
+```bash
+kubectl apply -f infra/k8s/target-deployment.yaml        # namespace weltrix · 2 replicas
+kind load docker-image docker-victim:latest --name weltrix
+docker compose -f infra/docker/docker-compose.yml \
+                -f infra/docker/docker-compose.k8s.yml up -d --build scraper
+```
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+| Service | URL |
+|:--------|:----|
+| Dashboard | http://localhost:5173 |
+| API docs (OpenAPI) | http://localhost:8000/docs |
+| Prometheus | http://localhost:9090 |
 
-<br/>
+---
 
-<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%">
+## 📡 API reference
 
-## 📄 License
+<details>
+<summary><b>REST</b></summary>
 
-MIT License © 2026 [Samyak Dandge](https://github.com/Samy-in)
+| Endpoint | Method | Description |
+|:---------|:------:|:------------|
+| `/` · `/healthz` · `/readyz` | `GET` | Health / readiness |
+| `/metrics` | `GET` | Prometheus export |
+| `/api/predictions` | `GET` | 5-step forecast with confidence bands |
+| `/api/model/status` | `GET` | Detector state, confidence, data points |
+| `/api/scaler/status` | `GET` | Replicas, cooldown, recent actions (incl. denials) |
+| `/api/forecasts/accuracy` | `GET` | **Measured** MAPE per metric × horizon step |
+| `/api/metrics/history` | `GET` | Persisted samples (default 60) |
+| `/api/incidents` · `/api/incidents/active` | `GET` | Incident history with phases |
+| `/api/reports` · `/api/reports/{run_id}` | `GET` | Harness run records + saved scores |
+| `/simulate-load` · `/simulate-error` | `GET` | 🧪 Manual fault injection |
+
+</details>
+
+<details>
+<summary><b>WebSockets</b></summary>
+
+| Channel | Payload |
+|:--------|:--------|
+| `/ws/internal/alerts` | `{type, risk_level, risk_score, reasons}` |
+| `/ws/metrics/stream` | `{cpu, memory, latency, timestamp}` |
+
+```javascript
+const ws = new WebSocket('ws://localhost:8000/ws/internal/alerts');
+ws.onmessage = (e) => {
+  const d = JSON.parse(e.data);
+  console.log(`[${d.risk_level}] score ${d.risk_score}`);
+};
+```
+
+</details>
+
+---
+
+## 🗄️ Schema migrations
+
+Alembic, gated into compose as a one-shot `migrate` service — `api` and
+`scraper` start only after `upgrade head` succeeds:
+
+```bash
+docker compose -f infra/docker/docker-compose.yml up -d --build migrate
+# new revision, after editing backend/core/models.py (from backend/):
+alembic revision --autogenerate -m "describe the change"
+```
+
+Revisions: `0001` initial schema (6 tables) · `0002` `scaling_actions.denied_by`.
+
+---
+
+## ✅ Testing
+
+```bash
+cd backend && python -X utf8 tests/test_backend.py   # 91 checks, ~30 s
+pip install -r requirements-dev.txt && ruff check . && pytest tests -v
+cd ../frontend && npm run test && npm run lint        # vitest 11 · eslint
+```
+
+```text
+=== AnomalyDetector ===      22      === Scraper ===               2
+=== MetricsPredictor ===      6      === API Routes ===           16
+=== AutoScaler ===            6      === Forecast accuracy ===     2
+=== AutoScaler seams ===     31      === K8s actuator ===          3
+RESULTS: 91 passed · pytest 14 · vitest 11 · ruff clean
+```
+
+CI (GitHub Actions) runs the full matrix — ruff, pytest, the 91-check suite,
+eslint, vitest, production build — on every push.
+
+---
+
+## 🗂️ Project structure
+
+```text
+Weltrix-AI/
+├── backend/
+│   ├── api/                  FastAPI server · WebSocket hub · report permalinks
+│   ├── core/                 models · repository · db · config · events (Redis bus)
+│   ├── ml_engine/            anomaly_detector (4 models) · predictor · static_detector
+│   ├── automation/           scaler (decide/shield/execute) · k8s_actuator
+│   ├── metrics_ingestion/    scraper — the loop that ties it all together
+│   ├── alembic/              migrations 0001–0002
+│   └── tests/                91-check suite + pytest core seams
+├── frontend/                 React 19 · 4 surfaces + report permalinks · vitest
+├── harness/                  runner · scenarios · scorer · victim (the receipts)
+├── infra/
+│   ├── docker/               compose · prometheus · k8s override
+│   └── k8s/                  target Deployment manifest
+└── .github/workflows/        ci.yml — backend + frontend matrix
+```
+
+---
+
+## 🛣️ Roadmap
+
+- [x] 4-model ensemble + composite risk scoring
+- [x] Ground-truth eval harness (latency · coverage · FP · miss)
+- [x] Predictive scaling with measured forecast MAPE
+- [x] Kubernetes actuator, kind-verified closed loop
+- [x] Alembic migrations + denied-intent audit (`denied_by`)
+- [x] Four dashboard surfaces + report permalinks
+- [x] Static-threshold baseline detector for honest comparison
+- [ ] Damped-trend / per-metric forecast smoothing (fix cpu MAPE)
+- [ ] Enforce-mode scenario matrix (multi-run, error bars)
+- [ ] River / streaming drift detection beyond linear ramps
+- [ ] AWS deployment (Floci → real cloud)
+- [ ] Multi-node signal sources
 
 ---
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:1a1b4b,100:4c1d95&height=120&section=footer" width="100%"/>
+**Welt·trix** — *the world that watches itself.*
 
-**Built with 🧠 intelligence and ⚡ speed by [Samyak Dandge](https://github.com/Samy-in)**
+Made with measurement, not vibes · [Samyak Dandge](https://github.com/Samy-in)
 
-[Report Bug](https://github.com/Samy-in/Weltrix-AI/issues) · [Request Feature](https://github.com/Samy-in/Weltrix-AI/issues) · [Discussions](https://github.com/Samy-in/Weltrix-AI/discussions)
+[Report Bug](https://github.com/Samy-in/Weltrix-AI/issues) · [Request Feature](https://github.com/Samy-in/Weltrix-AI/issues) · MIT License
 
 </div>
