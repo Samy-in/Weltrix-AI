@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     simulation_mode: bool = True
     scraper_interval: int = 5
 
+    # ── Detection mode ─────────────────────────────────────────────────────
+    # "ensemble" (default) is the 4-model anomaly engine; "static" swaps in a
+    # fixed-threshold baseline detector so the two can be measured against
+    # each other (baseline comparison runs in harness/).
+    detector_mode: Literal["ensemble", "static"] = "ensemble"
+
     # ── Worker pool ────────────────────────────────────────────────────────
     worker_pool_min: int = 2
     worker_pool_max: int = 8

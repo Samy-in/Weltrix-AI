@@ -332,7 +332,7 @@ Weltrix-AI/
 
 ## <img src="https://media.giphy.com/media/LMt9638dO8dftAjtco/giphy.gif" width="30"> Testing
 
-Run the backend test suite (88 checks covering all ML models, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
+Run the backend test suite (91 checks covering all ML models, the static baseline detector, scaler seams incl. denied-intent reporting, scraper, API routes, and the k8s actuator):
 
 ```bash
 cd backend
@@ -357,7 +357,7 @@ pytest tests -v
 === Forecast accuracy ===   ✓ 2 tests
 === K8s actuator ===        ✓ 3 tests
 ────────────────────────────────────────
-RESULTS: 88 passed, 0 failed
+RESULTS: 91 passed, 0 failed
 ```
 
 <br/>

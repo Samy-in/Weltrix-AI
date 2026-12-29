@@ -230,3 +230,28 @@ def test_k8s_actuator_never_parks_deployment_at_zero():
     status = actuator.get_status()
     assert status["executor"] == "kubernetes"
     assert status["current_replicas"] == 2
+
+
+def test_static_detector_flags_sustained_breach_not_single_ticks():
+    from ml_engine.static_detector import StaticThresholdDetector
+
+    d = StaticThresholdDetector()
+    first = d.evaluate(75, 50, 0.05)   # breach, but streak == 1: noise guard
+    second = d.evaluate(76, 50, 0.05)  # streak == 2: sustained -> alert
+    assert not first["anomaly"]
+    assert second["anomaly"]
+    assert second["risk_level"] == "HIGH"
+    assert any("cpu" in r for r in second["reasons"])
+    severe = d.evaluate(95, 50, 0.05)
+    assert severe["risk_level"] == "CRITICAL"
+
+
+def test_static_detector_silent_on_baseline_and_reports_mode():
+    from ml_engine.static_detector import StaticThresholdDetector
+
+    d = StaticThresholdDetector()
+    results = [d.evaluate(30, 12, 0.01) for _ in range(10)]
+    assert not any(r["anomaly"] for r in results)
+    status = d.get_status()
+    assert status["detector"] == "static_thresholds"
+    assert status["is_trained"] is True

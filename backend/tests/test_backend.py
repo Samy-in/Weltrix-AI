@@ -387,6 +387,25 @@ _zero_actuator.scale_down(5)
 t("scale_down floors at 1, never 0",
   _zero_apps.deployment.spec.replicas == 1)
 
+# ═══ Static baseline detector (comparison mode) ═══
+print("\n=== Static baseline detector ===")
+from ml_engine.static_detector import StaticThresholdDetector
+
+_sd = StaticThresholdDetector()
+for _ in range(3):
+    _sr = _sd.evaluate(75, 50, 0.05)
+t("Sustained cpu breach flagged",
+  _sr["anomaly"] and _sr["risk_level"] == "HIGH"
+  and "cpu" in _sr["reasons"][0], f"got {_sr}")
+_sd2 = StaticThresholdDetector()
+_quiet = True
+for _ in range(10):
+    _qr = _sd2.evaluate(30, 12, 0.01)
+    _quiet = _quiet and not _qr["anomaly"]
+t("Baseline values stay silent", _quiet and _qr["risk_level"] == "LOW")
+t("Status reports static mode",
+  _sd2.get_status()["detector"] == "static_thresholds")
+
 # ═══ Results ═══
 print(f"\n{'=' * 40}")
 print(f"  RESULTS: {PASS} passed, {FAIL} failed")

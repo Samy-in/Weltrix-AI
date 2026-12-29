@@ -34,7 +34,14 @@ log = configure_logging("scraper")
 worker_pool = WorkerPool(min_workers=settings.worker_pool_min,
                          max_workers=settings.worker_pool_max)
 incident_manager = IncidentManager()
-detector = AnomalyDetector()
+if settings.detector_mode == "static":
+    # Baseline comparison mode: fixed thresholds instead of the ensemble
+    # (DETECTOR_MODE=static). Same evaluate()/get_status() contract.
+    from ml_engine.static_detector import StaticThresholdDetector
+
+    detector = StaticThresholdDetector()
+else:
+    detector = AnomalyDetector()
 predictor = MetricsPredictor()
 
 # Phase 3B, Path A: with K8S_DEPLOYMENT_NAME set, the AutoScaler's execution

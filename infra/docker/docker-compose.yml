@@ -83,6 +83,10 @@ services:
       # Off in Docker: a silent fall back to generated numbers would make a
       # harness run look like it worked when Prometheus was never read.
       - SIMULATION_MODE=false
+      # "ensemble" (4-model engine) or "static" (fixed-threshold baseline for
+      # comparison runs). Pass through from the host so a suite script can
+      # flip it with a container recreate, no rebuild.
+      - DETECTOR_MODE=${DETECTOR_MODE:-ensemble}
     depends_on:
       api:
         condition: service_healthy
