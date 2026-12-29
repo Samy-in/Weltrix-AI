@@ -8,10 +8,6 @@
 [![CI](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml)
 [![checks](https://img.shields.io/badge/suite-91%20checks%20passing-brightgreen?logo=pytest&logoColor=white)](backend/tests/test_backend.py)
 [![vitest](https://img.shields.io/badge/vitest-11%20UI%20tests-brightgreen?logo=vitest&logoColor=white)](frontend)
-[![Python](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](frontend/package.json)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](infra/docker/docker-compose.yml)
-[![kind](https://img.shields.io/badge/kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)](infra/k8s/target-deployment.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 <p>
@@ -24,24 +20,24 @@
 
 ## Table of contents
 
-1. [Why Weltrix exists](#-why-weltrix-exists)
-2. [Proof, not promises](#-proof-not-promises)
-3. [How it thinks](#-how-it-thinks)
-4. [The four senses](#-the-four-senses)
-5. [Actuation: pools and Deployments](#-actuation-pools-and-deployments)
-6. [The evaluation harness](#-the-evaluation-harness)
-7. [Forecast honesty](#-forecast-honesty)
-8. [Dashboard surfaces](#-dashboard-surfaces)
-9. [Vital signs (quick start)](#-vital-signs-quick-start)
-10. [API reference](#-api-reference)
-11. [Schema migrations](#-schema-migrations)
-12. [Testing](#-testing)
-13. [Project structure](#-project-structure)
-14. [Roadmap](#-roadmap)
+1. [Why Weltrix exists](#why-weltrix-exists)
+2. [Proof, not promises](#proof-not-promises)
+3. [How it thinks](#how-it-thinks)
+4. [The four senses](#the-four-senses)
+5. [Actuation: pools and Deployments](#actuation-pools-and-deployments)
+6. [The evaluation harness](#the-evaluation-harness)
+7. [Forecast honesty](#forecast-honesty)
+8. [Dashboard surfaces](#dashboard-surfaces)
+9. [Vital signs (quick start)](#vital-signs-quick-start)
+10. [API reference](#api-reference)
+11. [Schema migrations](#schema-migrations)
+12. [Testing](#testing)
+13. [Project structure](#project-structure)
+14. [Roadmap](#roadmap)
 
 ---
 
-## 🧭 Why Weltrix exists
+## Why Weltrix exists
 
 Monitoring is a solved problem. Prometheus will happily tell you your service
 died — after it died, on a dashboard somebody has to be staring at.
@@ -59,12 +55,12 @@ hour"* — with receipts.
 | A measured, auditable scaling brain (worker pools *or* k8s Deployments) | Novel ML — the models are textbook; the contribution is the loop and the measurement |
 | A chaos-tested prototype: 91 backend checks, live kind-cluster actuation | Production-hardened — single node, synthetic victim, work-in-progress |
 
-> Read [Proof, not promises](#-proof-not-promises) first. Everything else is
+> Read [Proof, not promises](#proof-not-promises) first. Everything else is
 > implementation detail.
 
 ---
 
-## 📊 Proof, not promises
+## Proof, not promises
 
 Faults are injected into a real victim service with **ground-truth windows**
 (the runner records exactly when each fault starts and ends, on the victim's
@@ -100,7 +96,7 @@ that loop *is* the project.
 
 ---
 
-## 🧠 How it thinks
+## How it thinks
 
 An immune system, mapped one-to-one onto the architecture:
 
@@ -112,37 +108,13 @@ An immune system, mapped one-to-one onto the architecture:
 | **Responds** — act, but never flail | decide → shield → execute, cooldown 30 s, bounds 2–8 | `automation/scaler.py`, `automation/k8s_actuator.py` |
 | **Remembers** — full history, denials included | Postgres: incidents, phases, actions, `denied_by` | `core/`, Alembic migrations |
 
-```mermaid
-graph TB
-    subgraph Harness["🧪 Evaluation harness (ground truth)"]
-        Runner[Scenario runner] -->|faults: spike · leak · latency| Victim
-        Scorer[Scorer] -->|"latency · coverage · FP · miss"| Reports[Report permalinks]
-    end
-
-    subgraph Engine["⚙️ The immune loop"]
-        Prom[(Prometheus)]
-        Scraper[Scraper · 5 s]
-        Detector[4-model ensemble]
-        Predictor[Holt forecaster]
-        Scaler[AutoScaler · decide / shield / execute]
-        Pool[WorkerPool]
-        K8s[K8sActuator]
-        DB[(Postgres · audit)]
-    end
-
-    Victim --> Prom --> Scraper --> Detector --> Scaler
-    Scraper --> Predictor
-    Scaler -->|default| Pool
-    Scaler -->|K8S_DEPLOYMENT_NAME| K8s -->|patches spec.replicas| Deploy[kind Deployment]
-    Scaler --> DB
-    Scraper -->|WS alerts + metrics| UI[React surfaces]
-
-    Scorer -->|reads history + incidents| DB
-```
+<p align="center">
+  <img src="assets/immune-loop.svg" alt="The Weltrix loop: the evaluation harness feeds ground truth into the pipeline; SENSE (Prometheus, 5 s) &rarr; DETECT (4-model ensemble) &rarr; FORECAST (Holt, 5 steps) &rarr; ACT (decide, shield, execute &mdash; worker pool or k8s Deployment) &rarr; REMEMBER (Postgres audit trail), closing back into the next cycle" width="880">
+</p>
 
 ---
 
-## 🔬 The four senses
+## The four senses
 
 Each model covers a blind spot of the others. The composite score is
 `35×z + 25×spike + 40×forest + 30×trend`, levelled at
@@ -173,7 +145,7 @@ This is the model the eval harness forced into existence — see
 
 ---
 
-## ⚡ Actuation: pools and Deployments
+## Actuation: pools and Deployments
 
 The decision core is executor-agnostic: `decide()` wants, `shield()` permits,
 `execute()` acts. Swap the execution target without touching the brain.
@@ -188,7 +160,7 @@ The decision core is executor-agnostic: `decide()` wants, `shield()` permits,
 Default target: the in-process `WorkerPool` (which also does 503 load
 shedding). Set `K8S_DEPLOYMENT_NAME` and the same decisions patch
 `spec.replicas` of a real Kubernetes Deployment instead — verified live on a
-kind cluster (see [Proof](#-proof-not-promises)).
+kind cluster (see [Proof](#proof-not-promises)).
 
 Every **denied** intent is persisted with its reason — `cooldown`,
 `at_max_replicas`, `at_min_replicas` — so the audit trail explains *why
@@ -202,7 +174,7 @@ docker exec docker-postgres-1 psql -U weltrix -d weltrix \
 
 ---
 
-## 🧪 The evaluation harness
+## The evaluation harness
 
 The part most "AI monitoring" projects don't have. `harness/` contains a
 victim service with programmable faults, a load generator, scenario
@@ -225,7 +197,7 @@ rate** — is saved next to the record and becomes a permalink on the dashboard
 
 ---
 
-## 🔮 Forecast honesty
+## Forecast honesty
 
 Forecasts are persisted at issue time and scored when their horizon arrives —
 so the MAPE below is *measured*, not backtested:
@@ -246,7 +218,7 @@ cpu/mem 1 %, latency 0.01 %).
 
 ---
 
-## 🖥️ Dashboard surfaces
+## Dashboard surfaces
 
 React 19 + Vite, hash-routed (zero router dependency), every state handled —
 loading, error, empty:
@@ -268,7 +240,7 @@ included — so the dashboard works from LAN, not just localhost.
 
 ---
 
-## 💓 Vital signs (quick start)
+## Vital signs (quick start)
 
 **Full stack (Docker):**
 
@@ -296,7 +268,7 @@ docker compose -f infra/docker/docker-compose.yml \
 
 ---
 
-## 📡 API reference
+## API reference
 
 <details>
 <summary><b>REST</b></summary>
@@ -336,7 +308,7 @@ ws.onmessage = (e) => {
 
 ---
 
-## 🗄️ Schema migrations
+## Schema migrations
 
 Alembic, gated into compose as a one-shot `migrate` service — `api` and
 `scraper` start only after `upgrade head` succeeds:
@@ -351,7 +323,7 @@ Revisions: `0001` initial schema (6 tables) · `0002` `scaling_actions.denied_by
 
 ---
 
-## ✅ Testing
+## Testing
 
 ```bash
 cd backend && python -X utf8 tests/test_backend.py   # 91 checks, ~30 s
@@ -372,7 +344,7 @@ eslint, vitest, production build — on every push.
 
 ---
 
-## 🗂️ Project structure
+## Project structure
 
 ```text
 Weltrix-AI/
@@ -394,7 +366,7 @@ Weltrix-AI/
 
 ---
 
-## 🛣️ Roadmap
+## Roadmap
 
 - [x] 4-model ensemble + composite risk scoring
 - [x] Ground-truth eval harness (latency · coverage · FP · miss)

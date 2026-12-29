@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="300" viewBox="0 0 940 300" role="img" aria-label="The Weltrix immune loop">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#58a6ff"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3fb950"/>
+    </marker>
+  </defs>
+
+  <!-- plate -->
+  <rect x="1.5" y="1.5" width="937" height="297" rx="16" fill="#0a0e1a" stroke="url(#g)" stroke-width="1.5"/>
+
+  <!-- harness bar -->
+  <rect x="60" y="22" width="820" height="42" rx="8" fill="rgba(88,166,255,0.06)" stroke="#58a6ff" stroke-width="1" stroke-dasharray="5 4"/>
+  <text x="470" y="40" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#58a6ff" letter-spacing="2">EVALUATION HARNESS — GROUND-TRUTH FAULT WINDOWS</text>
+  <text x="470" y="57" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#8b949e">scored: latency &#183; coverage &#183; FP / hour &#183; miss</text>
+
+  <!-- harness feeds the detector -->
+  <line x1="470" y1="64" x2="470" y2="107" stroke="#58a6ff" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ab)"/>
+
+  <!-- stage cards -->
+  <g font-family="Arial, sans-serif">
+    <!-- 01 SENSE -->
+    <rect x="64" y="110" width="140" height="86" rx="10" fill="#11162a" stroke="#2a3550" stroke-width="1"/>
+    <text x="134" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#22d3ee" letter-spacing="2">01</text>
+    <text x="134" y="152" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0f6fc">SENSE</text>
+    <text x="134" y="171" text-anchor="middle" font-size="10.5" fill="#8b949e">Prometheus scrape</text>
+    <text x="134" y="185" text-anchor="middle" font-size="10.5" fill="#8b949e">5 s cadence</text>
+
+    <!-- 02 DETECT -->
+    <rect x="232" y="110" width="140" height="86" rx="10" fill="#11162a" stroke="#2a3550" stroke-width="1"/>
+    <text x="302" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#22d3ee" letter-spacing="2">02</text>
+    <text x="302" y="152" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0f6fc">DETECT</text>
+    <text x="302" y="171" text-anchor="middle" font-size="10.5" fill="#8b949e">4-model ensemble</text>
+    <text x="302" y="185" text-anchor="middle" font-size="10.5" fill="#8b949e">risk 0&#8211;100</text>
+
+    <!-- 03 FORECAST -->
+    <rect x="400" y="110" width="140" height="86" rx="10" fill="#11162a" stroke="#2a3550" stroke-width="1"/>
+    <text x="470" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#22d3ee" letter-spacing="2">03</text>
+    <text x="470" y="152" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0f6fc">FORECAST</text>
+    <text x="470" y="171" text-anchor="middle" font-size="10.5" fill="#8b949e">Holt &#183; 5 steps</text>
+    <text x="470" y="185" text-anchor="middle" font-size="10.5" fill="#8b949e">MAPE-scored</text>
+
+    <!-- 04 ACT -->
+    <rect x="568" y="110" width="140" height="86" rx="10" fill="#11162a" stroke="#2a3550" stroke-width="1"/>
+    <text x="638" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#22d3ee" letter-spacing="2">04</text>
+    <text x="638" y="152" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0f6fc">ACT</text>
+    <text x="638" y="171" text-anchor="middle" font-size="10.5" fill="#8b949e">decide &#8594; shield</text>
+    <text x="638" y="185" text-anchor="middle" font-size="10.5" fill="#8b949e">&#8594; execute &#183; pool / k8s</text>
+
+    <!-- 05 REMEMBER -->
+    <rect x="736" y="110" width="140" height="86" rx="10" fill="#11162a" stroke="#2a3550" stroke-width="1"/>
+    <text x="806" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#22d3ee" letter-spacing="2">05</text>
+    <text x="806" y="152" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0f6fc">REMEMBER</text>
+    <text x="806" y="171" text-anchor="middle" font-size="10.5" fill="#8b949e">Postgres audit</text>
+    <text x="806" y="185" text-anchor="middle" font-size="10.5" fill="#8b949e">denials included</text>
+  </g>
+
+  <!-- forward arrows -->
+  <line x1="204" y1="153" x2="226" y2="153" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#ab)"/>
+  <line x1="372" y1="153" x2="394" y2="153" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#ab)"/>
+  <line x1="540" y1="153" x2="562" y2="153" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#ab)"/>
+  <line x1="708" y1="153" x2="730" y2="153" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#ab)"/>
+
+  <!-- loop back: REMEMBER -> SENSE -->
+  <path d="M 806 196 L 806 242 L 140 242 L 140 200" fill="none" stroke="#3fb950" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ag)"/>
+  <text x="470" y="264" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#3fb950">the immune loop &#8212; every cycle remembers the last</text>
+</svg>
