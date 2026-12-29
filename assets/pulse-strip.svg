@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 150" width="800" height="150" role="img" aria-label="Measured incident timeline: steady baseline, anomaly spike, detection at 5.3 seconds, auto-healing, recovery to steady state">
+  <title>Weltrix measured incident timeline</title>
+
+  <!-- steady baseline -->
+  <polyline fill="none" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+    points="8,70 14,58 20,82 26,70 62,70 68,58 74,82 80,70 116,70 122,58 128,82 134,70 170,70 176,58 182,82 188,70 224,70 230,58 236,82 242,70 282,70" />
+
+  <!-- incident: runaway spike -->
+  <polyline fill="none" stroke="#f85149" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+    points="282,70 292,38 298,20 304,78 310,34 316,12 322,82 328,28 336,16 342,84 348,32 354,20 360,86 365,60" />
+
+  <!-- recovery: damped oscillation -->
+  <polyline fill="none" stroke="#d29922" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+    points="365,60 372,78 380,52 388,72 396,58 404,70 414,62 424,70 436,64 448,70 460,66 470,70" />
+
+  <!-- steady again -->
+  <polyline fill="none" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+    points="470,70 476,58 482,82 488,70 524,70 530,58 536,82 542,70 578,70 584,58 590,82 596,70 632,70 638,58 644,82 650,70 686,70 692,58 698,82 704,70 740,70 746,58 752,82 758,70 792,70" />
+
+  <!-- detection marker -->
+  <line x1="300" y1="26" x2="300" y2="126" stroke="#58a6ff" stroke-width="1.5" stroke-dasharray="4 3" />
+  <text x="300" y="16" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b949e">anomaly detected &#183; +5.3 s</text>
+
+  <!-- healing marker -->
+  <line x1="365" y1="26" x2="365" y2="126" stroke="#58a6ff" stroke-width="1.5" stroke-dasharray="4 3" />
+  <text x="365" y="146" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b949e">auto-healed &#183; replicas 2&#8594;3</text>
+
+  <!-- phase captions -->
+  <text x="140" y="146" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">steady</text>
+  <text x="322" y="146" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">incident</text>
+  <text x="418" y="146" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">recovery</text>
+  <text x="650" y="146" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">steady</text>
+</svg>

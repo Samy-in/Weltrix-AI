@@ -1,8 +1,9 @@
 <div align="center">
 
-# Weltrix
-
-**Self-healing infrastructure — it senses, decides, heals, and proves it with numbers.**
+<h3 align="center">
+  <img src="assets/weltrix-wordmark.svg" alt="Weltrix" width="420"><br>
+  <b>Self-healing infrastructure — it senses, decides, heals, and proves it with numbers.</b>
+</h3>
 
 [![CI](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml)
 [![checks](https://img.shields.io/badge/suite-91%20checks%20passing-brightgreen?logo=pytest&logoColor=white)](backend/tests/test_backend.py)
@@ -13,14 +14,9 @@
 [![kind](https://img.shields.io/badge/kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)](infra/k8s/target-deployment.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-```text
-$ weltrix boot
-▸ watchers ......... online    prometheus → scraper · 5 s cadence
-▸ immune memory .... loaded    4-model ensemble: z-score · spike · forest · trend
-▸ forecast cortex .. running   Holt double-exponential · 5-step horizon · MAPE-scored
-▸ actuators ........ armed     WorkerPool  ∪  Kubernetes Deployment replicas
-▸ medical records .. open      every decision audited — denials included
-```
+<p>
+  <img src="assets/pulse-strip.svg" alt="Measured incident timeline: steady baseline, anomaly spike, detection at +5.3 s, auto-healing to 3 replicas, recovery to steady state" width="720">
+</p>
 
 </div>
 
