@@ -1,7 +1,10 @@
 <div align="center">
 
 <h3 align="center">
-  <img src="assets/weltrix-wordmark.svg" alt="Weltrix" width="420"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/weltrix-wordmark.svg">
+    <img src="assets/weltrix-wordmark-light.svg" alt="Weltrix" width="420">
+  </picture><br>
   <b>Self-healing infrastructure — it senses, decides, heals, and proves it with numbers.</b>
 </h3>
 
@@ -11,29 +14,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 <p>
-  <img src="assets/pulse-strip.svg" alt="Measured incident timeline: steady baseline, anomaly spike, detection at +5.3 s, auto-healing to 3 replicas, recovery to steady state" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/pulse-strip.svg">
+    <img src="assets/pulse-strip-light.svg" alt="Measured incident timeline: steady baseline, anomaly spike, detection at +5.3 s, auto-healing to 3 replicas, recovery to steady state" width="720">
+  </picture>
 </p>
 
 </div>
-
----
-
-## Table of contents
-
-1. [Why Weltrix exists](#why-weltrix-exists)
-2. [Proof, not promises](#proof-not-promises)
-3. [How it thinks](#how-it-thinks)
-4. [The four senses](#the-four-senses)
-5. [Actuation: pools and Deployments](#actuation-pools-and-deployments)
-6. [The evaluation harness](#the-evaluation-harness)
-7. [Forecast honesty](#forecast-honesty)
-8. [Dashboard surfaces](#dashboard-surfaces)
-9. [Vital signs (quick start)](#vital-signs-quick-start)
-10. [API reference](#api-reference)
-11. [Schema migrations](#schema-migrations)
-12. [Testing](#testing)
-13. [Project structure](#project-structure)
-14. [Roadmap](#roadmap)
 
 ---
 
@@ -54,9 +41,6 @@ hour"* — with receipts.
 | A self-healing control loop with a falsifiable eval harness | A hosted product or a Datadog replacement |
 | A measured, auditable scaling brain (worker pools *or* k8s Deployments) | Novel ML — the models are textbook; the contribution is the loop and the measurement |
 | A chaos-tested prototype: 91 backend checks, live kind-cluster actuation | Production-hardened — single node, synthetic victim, work-in-progress |
-
-> Read [Proof, not promises](#proof-not-promises) first. Everything else is
-> implementation detail.
 
 ---
 
@@ -109,7 +93,10 @@ An immune system, mapped one-to-one onto the architecture:
 | **Remembers** — full history, denials included | Postgres: incidents, phases, actions, `denied_by` | `core/`, Alembic migrations |
 
 <p align="center">
-  <img src="assets/immune-loop.svg" alt="The Weltrix loop: the evaluation harness feeds ground truth into the pipeline; SENSE (Prometheus, 5 s) &rarr; DETECT (4-model ensemble) &rarr; FORECAST (Holt, 5 steps) &rarr; ACT (decide, shield, execute &mdash; worker pool or k8s Deployment) &rarr; REMEMBER (Postgres audit trail), closing back into the next cycle" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/immune-loop.svg">
+    <img src="assets/immune-loop-light.svg" alt="The Weltrix loop: the evaluation harness feeds ground truth into the pipeline; SENSE (Prometheus, 5 s) &rarr; DETECT (4-model ensemble) &rarr; FORECAST (Holt, 5 steps) &rarr; ACT (decide, shield, execute &mdash; worker pool or k8s Deployment) &rarr; REMEMBER (Postgres audit trail), closing back into the next cycle" width="880">
+  </picture>
 </p>
 
 ---
@@ -284,7 +271,7 @@ docker compose -f infra/docker/docker-compose.yml \
 | `/api/metrics/history` | `GET` | Persisted samples (default 60) |
 | `/api/incidents` · `/api/incidents/active` | `GET` | Incident history with phases |
 | `/api/reports` · `/api/reports/{run_id}` | `GET` | Harness run records + saved scores |
-| `/simulate-load` · `/simulate-error` | `GET` | 🧪 Manual fault injection |
+| `/simulate-load` · `/simulate-error` | `GET` | Manual fault injection |
 
 </details>
 
