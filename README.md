@@ -103,6 +103,30 @@ with every decision — including the ones *denied* — persisted to Postgres
 (`k8s_deployment_patched`, `scale_up`, `scale_down`, `denied by cooldown /
 at_min_replicas` all visible in the audit trail).
 
+### Static thresholds vs the ensemble — measured
+
+"Any project can do monitoring" — so we ran the same harness against a
+baseline detector: fixed alert lines (cpu 70%, memory 60%, latency 200 ms,
+2-sample sustain — a fair stand-in for classic threshold alerting).
+
+| Fault | Static thresholds | 4-model ensemble |
+|:------|:-----------------:|:----------------:|
+| Traffic spike (10 → 40 rps) | **missed ×3** — cpu never crosses the 70% line | detected 5.3–6.1 s |
+| Memory leak (+1 MB/s ramp) | **missed** — ramp peaks ~50% of budget, under the 60% line | detected 5.7 s |
+| Dependency slowdown (+400 ms) | not yet measured | detected 5.6 s |
+| Null run (12 min clean) | 0 FP ×3 | 0 FP *(95% UB ≈ 15/h)* |
+
+Static runs: spike n=3, leak n=1, null n=3. Ensemble rows are from the
+measured runs above (same detector code; the spike row is n=2). The static
+latency cell is pending — the comparison suite keeps getting interrupted by
+machine sleep; the harness is resumable and will fill it in.
+
+The obvious retort is "lower the thresholds." Exactly: static lines must be
+re-tuned per workload, per metric, per noise level — and lower lines trade
+directly against false positives. The ensemble adapts its baseline to the
+workload it actually observes and scored **0 false positives** while catching
+every fault type it was shown.
+
 ### The miss that became a model
 
 The most honest row in the table above is the memory leak. The original
