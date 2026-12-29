@@ -42,6 +42,40 @@ hour"* — with receipts.
 | A measured, auditable scaling brain (worker pools *or* k8s Deployments) | Novel ML — the models are textbook; the contribution is the loop and the measurement |
 | A chaos-tested prototype: 91 backend checks, live kind-cluster actuation | Production-hardened — single node, synthetic victim, work-in-progress |
 
+## But cloud providers already scale — why Weltrix?
+
+Fair question. AWS gives you target-tracking on CloudWatch metrics, predictive
+scaling from historical load, and anomaly-detection alarms. Production teams
+should use those. Weltrix does not replace them — Phase 4 runs *on top of*
+AWS. What it does differently:
+
+1. **Signal fusion, not per-metric thresholds.** An ASG policy watches one
+   metric; a CloudWatch alarm watches one metric. Weltrix fuses four models
+   across cpu + memory + latency into a single risk score. Case in point: the
+   harness's slow memory leak ramps to ~50% of budget — under any sane static
+   memory alarm, invisible to a CPU target-tracking policy — and the trend
+   model catches it in 5.7 s.
+2. **Falsifiable evaluation.** AWS shows you scaling-activity logs; it cannot
+   answer *"what is your detection latency and false-positive rate against
+   this known fault?"* Weltrix's harness injects ground-truth faults and
+   grades the engine on them. Nobody ships a benchmark with their scaler;
+   the measurement methodology is the contribution.
+3. **Executor-agnostic actuation with a full decision audit.** The same
+   decide → shield → execute core drives an in-process worker pool or a
+   Kubernetes Deployment (both verified live). Every decision is logged —
+   including the ones *not taken*, with the reason (`denied_by: cooldown`,
+   `at_max_replicas`, ...). Even scaling history doesn't usually explain
+   non-actions.
+4. **Forecast honesty.** Cloud predictive scaling never shows you its error.
+   Weltrix persists every forecast, resolves it against reality, and
+   publishes the MAPE — including the ugly number: cpu error grows from
+   12.5% to 41.5% across a 25-second horizon.
+
+Think of it this way: AWS Auto Scaling is an automatic transmission — sealed,
+reliable, per-car. Weltrix is an open engine on a dyno: you can benchmark it,
+prove claims with numbers, and swap detectors or actuators without asking
+anyone's permission.
+
 ---
 
 ## Proof, not promises
