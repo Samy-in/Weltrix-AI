@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Brain } from 'lucide-react';
+import { apiFetch } from '../api';
 
 function ModelStatus() {
   const [status, setStatus] = useState(null);
@@ -7,8 +8,7 @@ function ModelStatus() {
   useEffect(() => {
     const fetchStatus = async () => {
       try {
-        const res = await fetch('http://localhost:8000/api/model/status');
-        const data = await res.json();
+        const data = await apiFetch('/api/model/status');
         setStatus(data);
       } catch {
         // API not reachable yet

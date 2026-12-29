@@ -4,6 +4,7 @@ import MetricsChart from '../components/MetricsChart';
 import RiskGauge from '../components/RiskGauge';
 import ModelStatus from '../components/ModelStatus';
 import AutomationLog from '../components/AutomationLog';
+import { apiFetch, wsUrl } from '../api';
 
 function Live() {
   const [alerts, setAlerts] = useState([]);
@@ -25,7 +26,7 @@ function Live() {
   // Alert & Action WebSocket
   useEffect(() => {
     const connect = () => {
-      const ws = new WebSocket("ws://localhost:8000/ws/internal/alerts");
+      const ws = new WebSocket(wsUrl('/ws/internal/alerts'));
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -77,7 +78,7 @@ function Live() {
   // Metrics WebSocket
   useEffect(() => {
     const connect = () => {
-      const ws = new WebSocket("ws://localhost:8000/ws/metrics/stream");
+      const ws = new WebSocket(wsUrl('/ws/metrics/stream'));
       metricsWsRef.current = ws;
 
       ws.onmessage = (event) => {
@@ -116,8 +117,7 @@ function Live() {
   useEffect(() => {
     const fetchPredictions = async () => {
       try {
-        const res = await fetch('http://localhost:8000/api/predictions');
-        const data = await res.json();
+        const data = await apiFetch('/api/predictions');
         if (data.predictions) {
           setPredictions(data.predictions);
           setRiskForecast(data.risk_forecast || "STABLE");

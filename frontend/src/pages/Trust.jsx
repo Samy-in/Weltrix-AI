@@ -112,6 +112,9 @@ function Trust() {
             <p className="muted" style={{ textAlign: 'left' }}>
               {acc.data.resolved_points} resolved forecast points.
               Percent-error floors: cpu/memory 1%, latency 0.01 (near-zero denominator guard).
+              Lower is better; MAPE grows with horizon on noisy metrics — cpu degrades
+              steeply by step 5 (a known limitation), so trust short horizons most.
+              Memory and latency forecasts are the accurate ones.
             </p>
             <MapeTable acc={acc.data} />
           </>

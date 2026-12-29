@@ -439,12 +439,16 @@ npm install && npm run dev   # http://localhost:5173
 ```
 
 - The API base defaults to `http://localhost:8000`; override with
-  `window.WELTRIX_API = "https://..."` before the app loads.
+  `window.WELTRIX_API = "https://..."` before the app loads. All pages —
+  including the Live WebSockets — derive their URLs from this base, so the
+  dashboard works from LAN/remote hosts, not just localhost.
 - The compose stack mounts `harness/runs` read-only into the api container
   (`/reports`), so `/api/reports` serves whatever run records exist on the host.
 - Score a run with `--save` to attach its numbers to the permalink:
   `python -m harness.scorer.scorer <record>.json --api http://127.0.0.1:8000 --save`
   (writes `<record>.score.json` next to the record).
+- `npm run test` (vitest, 11 UI tests) and `npm run lint` (eslint) run in CI
+  alongside the backend checks.
 
 
 <br/>
