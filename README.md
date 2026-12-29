@@ -1,18 +1,8 @@
 <div align="center">
 
-```text
-██╗    ██╗███████╗██╗     ██╗████████╗ ██████╗ ██╗██╗
-██║    ██║██╔════╝██║     ██║   ╚══██╔══╝██╔═══██╗██║██║
-██║ █╗ ██║█████╗  ██║     ██║      ██║   ██║   ██║██║██║
-██║███╗██║██╔══╝  ██║     ██║      ██║   ██║   ██║██║██║
-╚███╔███╔╝███████╗███████╗██║      ██║   ╚██████╔╝██║██║
- ╚══╝╚══╝ ╚══════╝╚══════╝╚═╝      ╚═╝    ╚═════╝ ╚═╝╚═╝
-```
+# Weltrix
 
-### *welt* (German: **the world**) + *matrix* (**the lattice that holds it**)
-
-**An immune system for infrastructure — it senses, decides, acts, remembers,
-and then proves how well it did.**
+**Self-healing infrastructure — it senses, decides, heals, and proves it with numbers.**
 
 [![CI](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy-in/Weltrix-AI/actions/workflows/ci.yml)
 [![checks](https://img.shields.io/badge/suite-91%20checks%20passing-brightgreen?logo=pytest&logoColor=white)](backend/tests/test_backend.py)
